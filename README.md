@@ -1,0 +1,53 @@
+# Skilltree
+
+## What is Skilltree for?
+
+Skilltree aims to make progress through repeated practice visible. You define
+the skill tree and its exercises in Markdown.
+
+## How does progression work?
+
+- Each exercise belongs to a skill and can be completed multiple times.
+- Every completion earns experience points (XP) for that skill.
+- As a skill accumulates XP, it levels up.
+
+## How do I run it?
+
+The starter frontend uses TypeScript, SolidJS, and Vite. Its entry point is
+`src/main.tsx`.
+
+From the repository root on x86-64 Linux, run:
+
+```sh
+./n dev
+```
+
+Open [localhost:5173](http://localhost:5173). The first run needs network access
+and uses Bash, curl, and sha256sum to bootstrap the pinned tool-tool binary.
+Tool-tool provisions Node, pnpm, and Nao using the versions and checksums in
+`.tool-tool/`.
+
+## How do I check or build a change?
+
+```sh
+./n --list
+./n check
+```
+
+`check` installs dependencies from the lockfile, type-checks and builds into
+`dist/`, and runs Biome lint and format checks. GitHub Actions runs the same
+task. Use `./t pnpm run format` to apply formatting or
+`./t pnpm run preview` to preview a finished build locally.
+
+Use `./t pnpm add <package>` to add a dependency and commit the updated lockfile.
+
+## How do I contribute a behavior change?
+
+Follow the [spec-driven development guide](docs/spec-driven-development.md).
+Add or update the relevant [Markdown spec](docs/specs/README.md) before
+implementing a behavior change, then verify its acceptance scenarios.
+
+## Where is project documentation?
+
+See the [documentation index](docs/README.md) and
+[architecture decision records](docs/decisions/README.md).

@@ -13,6 +13,11 @@ recipe "default" {
     run shell="./t pnpm run build"
   }
 
+  task "test" description="Test the skill tree parser" {
+    depends-on "pnpm-install"
+    run shell="./t pnpm run test"
+  }
+
   task "lint" description="Lint the repository" {
     depends-on "pnpm-install"
     run shell="./t pnpm run lint"
@@ -25,6 +30,7 @@ recipe "default" {
 
   task "check" description="Run repository checks" {
     depends-on "build"
+    depends-on "test"
     depends-on "lint"
     depends-on "format-check"
     run shell="printf 'Task outcome: repository checks passed\n'"

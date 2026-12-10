@@ -5,7 +5,10 @@
 Skilltree aims to make progress through repeated practice visible. You define
 the skill tree and its exercises in Markdown.
 
-## How does progression work?
+The starter app renders the bundled [example tree](src/example-skill-tree.md).
+Edit that file to try the [Markdown format](docs/specs/markdown-skill-tree.md).
+
+## How will progression work?
 
 - Each exercise belongs to a skill and can be completed multiple times.
 - Every completion earns experience points (XP) for that skill.
@@ -35,7 +38,7 @@ Tool-tool provisions Node, pnpm, and Nao using the versions and checksums in
 ```
 
 `check` installs dependencies from the lockfile, type-checks and builds into
-`dist/`, and runs Biome lint and format checks. GitHub Actions runs the same
+`dist/`, runs the parser tests, and checks lint and formatting with Biome. GitHub Actions runs the same
 task. Use `./t pnpm run format` to apply formatting or
 `./t pnpm run preview` to preview a finished build locally.
 

@@ -5,5 +5,5 @@ adding or changing product behavior.
 
 | Spec | Status |
 | --- | --- |
-| [Markdown skill tree](markdown-skill-tree.md) | Planned |
+| [Markdown skill tree](markdown-skill-tree.md) | Implemented |
 | [Exercise completion and skill progression](exercise-progression.md) | Planned |

@@ -1,0 +1,32 @@
+recipe "default" {
+  task "pnpm-install" description="Install pinned dependencies" {
+    run shell="./t pnpm install --frozen-lockfile"
+  }
+
+  task "dev" description="Start the Vite development server" direct-output=#true {
+    depends-on "pnpm-install"
+    run shell="exec ./t pnpm run dev"
+  }
+
+  task "build" description="Type-check and build the frontend" {
+    depends-on "pnpm-install"
+    run shell="./t pnpm run build"
+  }
+
+  task "lint" description="Lint the repository" {
+    depends-on "pnpm-install"
+    run shell="./t pnpm run lint"
+  }
+
+  task "format-check" description="Check formatting" {
+    depends-on "pnpm-install"
+    run shell="./t pnpm run format:check"
+  }
+
+  task "check" description="Run repository checks" {
+    depends-on "build"
+    depends-on "lint"
+    depends-on "format-check"
+    run shell="printf 'Task outcome: repository checks passed\n'"
+  }
+}

@@ -6,6 +6,7 @@ export interface MarkdownFile {
 export interface Skill {
   id: string;
   name: string;
+  description: string;
   exercises: string[];
   children: Skill[];
 }
@@ -63,19 +64,23 @@ function parseSkill(file: MarkdownFile): SkillDefinition {
   }
 
   const heading = readHeading(file, lines, end + 1);
+  const body = lines.slice(heading.index + 1);
+  const firstExercise = body.findIndex((line) => /^-(?:[ \t]|$)/.test(line));
+  const descriptionEnd = firstExercise === -1 ? body.length : firstExercise;
+  const description = body.slice(0, descriptionEnd).join("\n").trim();
   const exercises: string[] = [];
-  for (let index = heading.index + 1; index < lines.length; index++) {
-    if (!lines[index]) continue;
+  for (const [index, line] of body.slice(descriptionEnd).entries()) {
+    if (!line) continue;
 
-    const bullet = /^-[ \t]+(\S.*)$/.exec(lines[index]);
+    const bullet = /^-[ \t]+(\S.*)$/.exec(line);
     if (!bullet) {
-      throw new Error(`${file.path}:${index + 1}: Expected an exercise bullet.`);
+      throw new Error(`${file.path}:${heading.index + descriptionEnd + index + 2}: Expected an exercise bullet.`);
     }
     exercises.push(bullet[1]);
   }
 
   return {
-    skill: { id: id.id, name: heading.title, exercises, children: [] },
+    skill: { id: id.id, name: heading.title, description, exercises, children: [] },
     path: file.path,
     idLine: id.line,
     parent: metadata.get("parent"),

@@ -39,6 +39,8 @@ parent: fundamentals
 
 # Perspective
 
+Learn to show depth using a horizon line and a vanishing point.
+
 - Sketch a room in one-point perspective
 ```
 
@@ -46,17 +48,22 @@ parent: fundamentals
   `one-point-perspective`. Use lowercase letters, digits, and single hyphens
   between segments. Each key appears at most once.
 - Keep an ID stable when renaming a skill file or changing its title.
-- After the front matter, add a single `#` skill title and zero or more
-  single-line `- ` exercise bullets. Titles and exercises display as plain text.
+- After the front matter, add a single `#` skill title, a plain-text
+  description, and zero or more single-line `- ` exercise bullets.
+  Existing skills without a description can still be displayed.
 - The tree must contain at least one skill. Siblings display in filename order,
   and exercises display in the order written in their skill file.
 
 ## Acceptance scenarios
 
 - The overview title and description appear above the skill hierarchy.
-- A skill with a parent ID appears beneath that parent even when its file sorts
-  ahead of the parent's file. Skills without parents appear at the top level.
-- Exercises appear only under the skill that defines them.
+- Skill nodes show their titles and descriptions. Visible branches connect
+  the tree title to top-level skills and each parent skill to its children.
+  File ordering does not affect the parent links.
+- The tree starts with no exercises visible. Clicking a skill or activating it
+  with the keyboard shows its exercises in a detail panel. Selecting another
+  skill replaces those exercises with the new selection's exercises.
+- Selecting a skill with no exercises shows an empty state in the panel.
 - Unknown parent IDs, duplicate skill IDs, and parent cycles produce a
   diagnostic in place of the tree. Errors tied to a source line include the
   filename and line number.

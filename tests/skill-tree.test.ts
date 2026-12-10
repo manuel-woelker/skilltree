@@ -8,7 +8,8 @@ test("links skills by ID regardless of filename order and keeps their exercises 
   const tree = parseSkillTree(overview, [
     {
       path: "a-perspective.skill.md",
-      markdown: "---\r\nid: perspective\r\nparent: fundamentals\r\n---\r\n# Perspective\r\n- Sketch a room",
+      markdown:
+        "---\r\nid: perspective\r\nparent: fundamentals\r\n---\r\n# Perspective\r\n\r\nPractice depth.\r\n\r\n- Sketch a room",
     },
     { path: "observation.skill.md", markdown: "---\nid: observation\n---\n# Observation\n- Draw a mug" },
     { path: "basics.skill.md", markdown: "---\nid: fundamentals\n---\n# Renamed fundamentals\n- Draw a line" },
@@ -21,10 +22,19 @@ test("links skills by ID regardless of filename order and keeps their exercises 
       {
         id: "fundamentals",
         name: "Renamed fundamentals",
+        description: "",
         exercises: ["Draw a line"],
-        children: [{ id: "perspective", name: "Perspective", exercises: ["Sketch a room"], children: [] }],
+        children: [
+          {
+            id: "perspective",
+            name: "Perspective",
+            description: "Practice depth.",
+            exercises: ["Sketch a room"],
+            children: [],
+          },
+        ],
       },
-      { id: "observation", name: "Observation", exercises: ["Draw a mug"], children: [] },
+      { id: "observation", name: "Observation", description: "", exercises: ["Draw a mug"], children: [] },
     ],
   });
 });

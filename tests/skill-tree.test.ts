@@ -2,28 +2,60 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseSkillTree } from "../src/skill-tree.ts";
 
-test("keeps exercises with their skills when returning from a nested branch", () => {
-  const tree = parseSkillTree(
-    "# Drawing\r\n\r\n## Fundamentals\r\n- Draw a line\r\n### Perspective\r\n- Sketch a room\r\n## Observation\r\n- Draw a mug\r\n",
-  );
+const overview = { path: "drawing.skill-tree.md", markdown: "# Drawing\n\nPractice drawing." };
+
+test("links skills by ID regardless of filename order and keeps their exercises separate", () => {
+  const tree = parseSkillTree(overview, [
+    {
+      path: "a-perspective.skill.md",
+      markdown: "---\r\nid: perspective\r\nparent: fundamentals\r\n---\r\n# Perspective\r\n- Sketch a room",
+    },
+    { path: "observation.skill.md", markdown: "---\nid: observation\n---\n# Observation\n- Draw a mug" },
+    { path: "basics.skill.md", markdown: "---\nid: fundamentals\n---\n# Renamed fundamentals\n- Draw a line" },
+  ]);
 
   assert.deepEqual(tree, {
     title: "Drawing",
+    description: "Practice drawing.",
     skills: [
       {
-        name: "Fundamentals",
+        id: "fundamentals",
+        name: "Renamed fundamentals",
         exercises: ["Draw a line"],
-        children: [{ name: "Perspective", exercises: ["Sketch a room"], children: [] }],
+        children: [{ id: "perspective", name: "Perspective", exercises: ["Sketch a room"], children: [] }],
       },
-      { name: "Observation", exercises: ["Draw a mug"], children: [] },
+      { id: "observation", name: "Observation", exercises: ["Draw a mug"], children: [] },
     ],
   });
 });
 
-test("reports the source line for a skipped skill level", () => {
-  assert.throws(() => parseSkillTree("# Drawing\n## Fundamentals\n#### Perspective"), /Line 3:.*skipping levels/);
+test("reports the file and line for an unknown parent", () => {
+  assert.throws(
+    () =>
+      parseSkillTree(overview, [{ path: "child.skill.md", markdown: "---\nid: child\nparent: missing\n---\n# Child" }]),
+    /child\.skill\.md:3: Unknown parent skill "missing"/,
+  );
 });
 
-test("reports an exercise before the first skill", () => {
-  assert.throws(() => parseSkillTree("# Drawing\n- Draw a line"), /Line 2:.*before its exercises/);
+test("reports duplicate IDs", () => {
+  assert.throws(
+    () =>
+      parseSkillTree(overview, [
+        { path: "a.skill.md", markdown: "---\nid: basics\n---\n# Basics" },
+        { path: "b.skill.md", markdown: "---\nid: basics\n---\n# More basics" },
+      ]),
+    /b\.skill\.md:2: Duplicate skill ID "basics"/,
+  );
+});
+
+test("rejects a parent cycle even when the tree has an unrelated root", () => {
+  assert.throws(
+    () =>
+      parseSkillTree(overview, [
+        { path: "a.skill.md", markdown: "---\nid: a\nparent: b\n---\n# A" },
+        { path: "b.skill.md", markdown: "---\nid: b\nparent: a\n---\n# B" },
+        { path: "root.skill.md", markdown: "---\nid: root\n---\n# Root" },
+      ]),
+    /a\.skill\.md:3: Parent chain for "a" leads to a cycle/,
+  );
 });

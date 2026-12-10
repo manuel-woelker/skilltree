@@ -5,8 +5,9 @@
 Skilltree aims to make progress through repeated practice visible. You define
 the skill tree and its exercises in Markdown.
 
-The starter app renders the bundled [example tree](src/example-skill-tree.md).
-Edit that file to try the [Markdown format](docs/specs/markdown-skill-tree.md).
+The starter app renders the bundled [Drawing tree](skill-trees/drawing/drawing.skill-tree.md).
+Edit its overview and individual skill files in `skill-trees/drawing/`.
+See the [Markdown format](docs/specs/markdown-skill-tree.md) for YAML parent links.
 
 ## How will progression work?
 

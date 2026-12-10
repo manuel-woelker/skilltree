@@ -7,57 +7,61 @@
 Let authors define a skill tree and its practice exercises in Markdown so
 learners can see the skills they can develop and the exercises for each skill.
 
-## Requirements
+## What is the file layout?
 
-- A Markdown definition describes the skills and their relationships in the tree.
-- The definition can associate exercises with a skill. Each exercise belongs
-  to one skill.
-- Skilltree displays the defined skill hierarchy and shows each exercise under
-  its associated skill.
-- For an invalid definition, Skilltree displays a diagnostic in place of the
-  tree. Errors tied to a source line include its line number.
+Each tree has a folder under `skill-trees/`. The folder holds one
+`<tree-name>.skill-tree.md` overview and one `*.skill.md` file per skill.
+The app bundles the [Drawing tree](../../skill-trees/drawing/drawing.skill-tree.md).
+Edit its files to change the tree shown by the app.
 
-## What is the Markdown format?
+## How do I write the overview?
+
+Start with a single `#` title followed by a plain-text description. The app
+shows both above the skill hierarchy.
 
 ```markdown
 # Drawing
 
-## Fundamentals
-- Draw ten straight lines
-
-### Perspective
-- Sketch a room in one-point perspective
-
-## Observation
-- Draw an object from life
+Build drawing skills through short, repeatable exercises.
 ```
 
-- Start with one `#` heading for the tree title. Each `##` heading starts a
-  top-level skill. Use `###` through `######` for nested skills. A heading one
-  level deeper opens a child, and a heading at the same or a shallower level
-  opens a sibling at that level. Heading levels cannot be skipped.
-- Use one `- ` bullet per exercise under its skill heading. An exercise belongs
-  to the most recent skill heading. A skill can have exercises, child skills,
-  both, or neither.
-- Start headings and bullets at the beginning of their line. Use single-line,
-  nonempty labels. Labels display as plain text. Blank lines are optional.
-- Include at least one skill. The format supports headings and exercise bullets.
-  Other nonblank lines produce a diagnostic.
+## How do I write a skill?
 
-The app loads one bundled [example definition](../../src/example-skill-tree.md).
-Edit that file and rebuild to change the bundled tree. The app preserves skill
-and exercise order from the file.
+Start with YAML front matter between `---` lines. Use a unique `id` and an
+optional `parent` containing another skill's ID in the same folder. Omitting
+`parent` makes the skill top-level.
+
+```markdown
+---
+id: perspective
+parent: fundamentals
+---
+
+# Perspective
+
+- Sketch a room in one-point perspective
+```
+
+- Front matter supports `id` and `parent` as unquoted lowercase slugs, such as
+  `one-point-perspective`. Use lowercase letters, digits, and single hyphens
+  between segments. Each key appears at most once.
+- Keep an ID stable when renaming a skill file or changing its title.
+- After the front matter, add a single `#` skill title and zero or more
+  single-line `- ` exercise bullets. Titles and exercises display as plain text.
+- The tree must contain at least one skill. Siblings display in filename order,
+  and exercises display in the order written in their skill file.
 
 ## Acceptance scenarios
 
-- Given a definition with a parent skill and a child skill, opening the tree
-  shows both skills and their parent-child relationship.
-- Given a definition with different exercises under two skills, viewing either
-  skill shows the exercises associated with that skill.
-- Given a heading that skips a level, opening the tree shows a diagnostic with
-  the offending line number.
+- The overview title and description appear above the skill hierarchy.
+- A skill with a parent ID appears beneath that parent even when its file sorts
+  ahead of the parent's file. Skills without parents appear at the top level.
+- Exercises appear only under the skill that defines them.
+- Unknown parent IDs, duplicate skill IDs, and parent cycles produce a
+  diagnostic in place of the tree. Errors tied to a source line include the
+  filename and line number.
 
 ## Open questions
 
-- How are skills and exercises identified across edits to the definition?
+- How are exercises identified across edits to their skill file?
 - Will users be able to load definitions from within the app?

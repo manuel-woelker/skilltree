@@ -1,10 +1,10 @@
 # Repository guidance
 
-The SolidJS frontend lives in `ui/` and the Markdown definitions live in
-`skill-trees/`. Keep repository
+The SolidJS frontend lives in `ui/`, the Rust service in `backend/`, and
+Markdown definitions in `skill-trees/`. Keep repository
 documentation in English and prefer clear module boundaries as the app grows.
 
-Run repository tasks from the root with `./n` and use `./t pnpm` for direct
+Run repository tasks from the root with `./n` and use `./t pnpm` or `./t cargo` for direct
 package commands so changes use the pinned toolchain. Run `./n check` before
 handing off a change.
 

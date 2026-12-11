@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { type MarkdownFile, parseSkillTree, type Skill, type SkillTree } from "./skill-tree.ts";
+import type { Skill, SkillTree } from "./skill-tree.ts";
 
 const startingLevel = 1;
 
@@ -30,34 +30,21 @@ function SkillBranches(props: { skills: Skill[]; selected: Skill | undefined; on
   );
 }
 
-export function SkillTreeView(props: { overview: MarkdownFile; skills: MarkdownFile[] }) {
-  let tree: SkillTree;
-  try {
-    tree = parseSkillTree(props.overview, props.skills);
-  } catch (error) {
-    if (!(error instanceof Error)) throw error;
-    return (
-      <main>
-        <h1>Skilltree</h1>
-        <p role="alert">Could not load the skill tree. {error.message}</p>
-      </main>
-    );
-  }
-
+export function SkillTreeView(props: { tree: SkillTree }) {
   const [selected, setSelected] = createSignal<Skill>();
 
   return (
     <main class="skill-workspace">
       <header class="workspace-header">
-        <h1>{tree.title}</h1>
+        <h1>{props.tree.title}</h1>
       </header>
       <div class="tree-viewport">
         <div class="tree">
-          <SkillBranches skills={tree.skills} selected={selected()} onSelect={setSelected} />
+          <SkillBranches skills={props.tree.skills} selected={selected()} onSelect={setSelected} />
         </div>
       </div>
       <aside class="details-pane" id="skill-details" aria-label="Skill details" aria-live="polite">
-        <Show when={selected()} fallback={<p class="details-description">{tree.description}</p>}>
+        <Show when={selected()} fallback={<p class="details-description">{props.tree.description}</p>}>
           {(skill) => (
             <>
               <h2>{skill().name}</h2>

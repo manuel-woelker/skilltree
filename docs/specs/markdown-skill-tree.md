@@ -11,8 +11,8 @@ learners can see the skills they can develop and the exercises for each skill.
 
 Each tree has a folder under `skill-trees/`. The folder holds one
 `<tree-name>.skill-tree.md` overview and one `*.skill.md` file per skill.
-The app bundles the [Drawing tree](../../skill-trees/drawing/drawing.skill-tree.md).
-Edit its files to change the tree shown by the app.
+The backend reads the [Drawing tree](../../skill-trees/drawing/drawing.skill-tree.md)
+from the filesystem. Edit its files and reload the app to see changes.
 
 ## How do I write the overview?
 
@@ -84,10 +84,20 @@ Learn to show depth using a horizon line and a vanishing point.
   indentation produce a diagnostic in place of the tree. Errors tied to a
   source line include the filename and line number.
 
-## Related architecture
+## How is the tree served?
 
-The proposed [backend architecture decision](<../decisions/DR-001 Serve skill trees from Rust and project user events into SQLite.md>)
-would serve these Markdown definitions as JSON.
+The Rust service handles `GET /api/skill-trees/{id}`, using the tree folder
+slug as the ID. It serves a JSON object with `title`, `description`, and
+`skills`. Each skill has `id`, `name`, `description`, `exercises` as an array
+of strings, and `children` as an array of skills. The service reads and
+validates the files per request.
+
+An unknown tree returns HTTP 404. A malformed definition returns HTTP 500
+with a JSON `error` message containing the diagnostic. The UI requests
+`/api/skill-trees/drawing`, shows a loading state while the request runs, and
+displays a diagnostic if it fails.
+
+See the [backend architecture decision](<../decisions/DR-001 Serve skill trees from Rust and project user events into SQLite.md>).
 
 ## Open questions
 

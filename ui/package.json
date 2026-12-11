@@ -7,7 +7,6 @@
     "dev": "vite --strictPort",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test --test-isolation=none tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint .",
     "format": "biome format --write .",

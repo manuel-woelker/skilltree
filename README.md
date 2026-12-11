@@ -5,8 +5,9 @@
 Skilltree aims to make progress through repeated practice visible. You define
 the skill tree and its exercises in Markdown.
 
-The starter app renders the bundled [Drawing tree](skill-trees/drawing/drawing.skill-tree.md).
-Edit its overview and individual skill files in `skill-trees/drawing/`.
+The Rust service reads the [Drawing tree](skill-trees/drawing/drawing.skill-tree.md)
+and serves it to the frontend as JSON. Edit the overview and skill files in
+`skill-trees/drawing/`, then reload the app to see the changes.
 See the [Markdown format](docs/specs/markdown-skill-tree.md) for the YAML hierarchy.
 
 ## How will progression work?
@@ -20,15 +21,18 @@ See the [Markdown format](docs/specs/markdown-skill-tree.md) for the YAML hierar
 The starter frontend uses TypeScript, SolidJS, and Vite. It lives in
 `ui/`, with its entry point at `ui/src/main.tsx`.
 
-From the repository root on x86-64 Linux, run:
+From the repository root on x86-64 Linux with a C compiler and linker installed, run:
 
 ```sh
 ./n dev
 ```
 
-Open [localhost:5173](http://localhost:5173). The first run needs network access
+Open [localhost:5173](http://localhost:5173). Nao starts Vite and the Rust API
+together. Vite proxies `/api` to the service on `127.0.0.1:3000`. Run
+`./n backend` to start the API alone and request
+`GET /api/skill-trees/drawing`. The first run needs network access
 and uses Bash, curl, and sha256sum to bootstrap the pinned tool-tool binary.
-Tool-tool provisions Node, pnpm, and Nao using the versions and checksums in
+Tool-tool provisions Rust, Node, pnpm, and Nao using the versions and checksums in
 `.tool-tool/`.
 
 ## How do I check or build a change?
@@ -38,10 +42,15 @@ Tool-tool provisions Node, pnpm, and Nao using the versions and checksums in
 ./n check
 ```
 
-`check` installs dependencies from the lockfile, type-checks and builds into
-`ui/dist/`, runs the parser tests, and checks lint and formatting with Biome.
-GitHub Actions runs the same task. Use `./t pnpm --dir ui run format` to apply formatting or
-`./t pnpm --dir ui run preview` to preview a finished build locally.
+`check` installs frontend dependencies from the lockfile, type-checks and
+builds the UI into `ui/dist/`, and runs backend tests. It checks frontend
+lint and formatting as well as Rust formatting. GitHub Actions runs the
+same task.
+
+Use `./t pnpm --dir ui run format` to apply frontend formatting. With the
+backend running, use `./t pnpm --dir ui run preview` to preview a finished build.
+When deploying the built frontend, route same-origin `/api/*` requests to the
+Rust service.
 
 Use `./t pnpm --dir ui add <package>` to add a dependency and commit the updated lockfile.
 

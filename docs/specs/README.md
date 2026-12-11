@@ -7,4 +7,4 @@ adding or changing product behavior.
 | --- | --- |
 | [Markdown skill tree](markdown-skill-tree.md) | Implemented |
 | [Exercise actions](exercise-actions.md) | Implemented |
-| [Exercise completion and skill progression](exercise-progression.md) | Planned |
+| [Exercise completion and skill progression](exercise-progression.md) | Implemented |

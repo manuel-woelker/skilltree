@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use crate::report::{Report, WithContext};
 
-const LOCAL_USER: &str = "local";
+pub const LOCAL_USER: &str = "local";
 const SCHEMA_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -53,7 +53,7 @@ pub struct Event {
     #[serde(rename = "type")]
     pub kind: EventKind,
     pub timestamp: String,
-    user_id: String,
+    pub user_id: String,
     #[serde(flatten)]
     pub exercise: ExerciseKey,
 }
@@ -66,7 +66,8 @@ pub enum RecordError {
 
 pub struct EventLog {
     file: File,
-    events: HashMap<Uuid, Event>,
+    history: Vec<Event>,
+    event_positions: HashMap<Uuid, usize>,
     completed: HashSet<Uuid>,
     faulted: bool,
 }
@@ -90,13 +91,17 @@ impl EventLog {
         file.try_lock()
             .with_context(|| format!("lock the event log {}", path.display()))?;
 
+        let mut reader = BufReader::new(
+            file.try_clone()
+                .with_context(|| "open a reader for the locked event log")?,
+        );
         let mut log = Self {
             file,
-            events: HashMap::new(),
+            history: Vec::new(),
+            event_positions: HashMap::new(),
             completed: HashSet::new(),
             faulted: false,
         };
-        let mut reader = BufReader::new(&log.file);
         let mut line = Vec::new();
         let mut number = 0;
         while reader
@@ -119,10 +124,7 @@ impl EventLog {
                     path.display()
                 )));
             }
-            if event.kind == EventKind::ExerciseCompleted {
-                log.completed.insert(event.attempt_id);
-            }
-            log.events.insert(event.event_id, event);
+            log.index(event);
             line.clear();
         }
         drop(reader);
@@ -139,7 +141,7 @@ impl EventLog {
     fn valid_history_entry(&self, event: &Event) -> bool {
         event.schema_version == SCHEMA_VERSION
             && event.user_id == LOCAL_USER
-            && !self.events.contains_key(&event.event_id)
+            && !self.event_positions.contains_key(&event.event_id)
             && if event.attempt_id == event.event_id {
                 true
             } else {
@@ -151,7 +153,7 @@ impl EventLog {
     }
 
     fn check_started_attempt(&self, id: Uuid, exercise: &ExerciseKey) -> Result<(), RecordError> {
-        let start = self.events.get(&id).filter(|event| {
+        let start = self.event(id).filter(|event| {
             event.kind == EventKind::ExerciseStarted && &event.exercise == exercise
         });
         if start.is_none() {
@@ -173,7 +175,7 @@ impl EventLog {
                 "The event log needs to be reopened after a write failure.",
             )));
         }
-        let Some(event) = self.events.get(&action.event_id) else {
+        let Some(event) = self.event(action.event_id) else {
             return Ok(None);
         };
         if event.kind != action.kind
@@ -226,11 +228,27 @@ impl EventLog {
             self.faulted = true;
             return Err(RecordError::Storage(report));
         }
+        self.index(event.clone());
+        Ok((event, true))
+    }
+
+    pub fn history(&self) -> &[Event] {
+        &self.history
+    }
+
+    fn event(&self, id: Uuid) -> Option<&Event> {
+        self.event_positions
+            .get(&id)
+            .map(|&position| &self.history[position])
+    }
+
+    fn index(&mut self, event: Event) {
         if event.kind == EventKind::ExerciseCompleted {
             self.completed.insert(event.attempt_id);
         }
-        self.events.insert(event.event_id, event.clone());
-        Ok((event, true))
+        self.event_positions
+            .insert(event.event_id, self.history.len());
+        self.history.push(event);
     }
 }
 

@@ -1,6 +1,7 @@
 mod events;
 mod exercise_api;
 mod http_error;
+mod progress;
 mod report;
 mod skill_tree;
 
@@ -16,11 +17,13 @@ use std::{
 use axum::{
     Json, Router,
     extract::{Path, State},
+    http::{HeaderName, header::CACHE_CONTROL},
     middleware,
     routing::{get, post},
 };
-use events::EventLog;
+use events::{EventLog, LOCAL_USER};
 use http_error::{ApiError, error_boundary};
+use progress::{ProgressStore, TreeProgress};
 use report::{Report, WithContext};
 use skill_tree::{DefinitionDiagnostic, SkillTree, is_slug, load};
 
@@ -41,6 +44,7 @@ fn tree_load_error(report: Report) -> ApiError {
 struct AppState {
     root: PathBuf,
     events: Mutex<EventLog>,
+    progress: Mutex<ProgressStore>,
 }
 
 fn load_tree(root: &FsPath, id: &str) -> Result<SkillTree, ApiError> {
@@ -75,6 +79,39 @@ async fn get_tree(
         .map_err(ApiError::internal)?
 }
 
+async fn get_progress(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<([(HeaderName, &'static str); 1], Json<TreeProgress>), ApiError> {
+    fn read_error(report: Report) -> ApiError {
+        ApiError::internal_with_message(
+            report,
+            "We couldn’t load skill progress. Please try again.",
+        )
+    }
+
+    tokio::task::spawn_blocking(move || {
+        let tree = load_tree(&state.root, &id)?;
+        let events = state
+            .events
+            .lock()
+            .map_err(|_| read_error(Report::message("The event log lock was poisoned.")))?;
+        let mut progress = state
+            .progress
+            .lock()
+            .map_err(|_| read_error(Report::message("The progress database lock was poisoned.")))?;
+        progress.catch_up(events.history()).map_err(read_error)?;
+        let counts = progress.counts(LOCAL_USER, &id).map_err(read_error)?;
+        Ok((
+            [(CACHE_CONTROL, "no-store")],
+            Json(TreeProgress::for_tree(&tree, counts)),
+        ))
+    })
+    .await
+    .with_context(|| "join the skill progress reader task")
+    .map_err(read_error)?
+}
+
 async fn run() -> Result<(), Report> {
     let mut args = std::env::args().skip(1);
     let root = PathBuf::from(args.next().unwrap_or_else(|| "skill-trees".into()));
@@ -93,9 +130,12 @@ async fn run() -> Result<(), Report> {
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .with_context(|| format!("bind the Skilltree API to {address}"))?;
-    let events = Mutex::new(EventLog::open(&event_path)?);
+    let events = EventLog::open(&event_path)?;
+    let mut progress = ProgressStore::open(&event_path.with_added_extension("progress.sqlite3"))?;
+    progress.catch_up(events.history())?;
     let app = Router::new()
         .route("/api/skill-trees/{id}", get(get_tree))
+        .route("/api/skill-trees/{id}/progress", get(get_progress))
         .route(
             "/api/skill-trees/{tree}/skills/{skill}/exercises/{exercise}/start",
             post(exercise_api::start),
@@ -105,7 +145,11 @@ async fn run() -> Result<(), Report> {
             post(exercise_api::complete),
         )
         .layer(middleware::from_fn(error_boundary))
-        .with_state(Arc::new(AppState { root, events }));
+        .with_state(Arc::new(AppState {
+            root,
+            events: Mutex::new(events),
+            progress: Mutex::new(progress),
+        }));
     let actual_address = listener
         .local_addr()
         .with_context(|| "read the bound API address")?;

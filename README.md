@@ -18,11 +18,16 @@ standalone completion. The local service appends timestamped events to
 `data/events.jsonl`. See [exercise actions](docs/specs/exercise-actions.md) for
 the API and log format.
 
-## How will progression work?
+## How does progression work?
 
-- Each exercise belongs to a skill and can be completed multiple times.
-- Every completion earns experience points (XP) for that skill.
-- As a skill accumulates XP, it levels up.
+Each completion earns 10 XP for its skill. Skills start at level 1 and gain a
+level every 100 XP. The tree shows each skill's level, and the details show its
+total XP and how much it needs to reach the next level.
+
+The service builds the SQLite read model at `data/events.jsonl.progress.sqlite3`.
+To rebuild it, stop the backend, remove that SQLite file, and restart with the
+JSONL log in place. See [exercise progression](docs/specs/exercise-progression.md)
+for the rules and API.
 
 ## How do I run it?
 

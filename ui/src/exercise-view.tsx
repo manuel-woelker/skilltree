@@ -18,7 +18,7 @@ interface ExerciseState {
   error?: string;
 }
 
-export function createExerciseActions(treeId: string) {
+export function createExerciseActions(treeId: string, onCompletion: () => void) {
   const [states, setStates] = createStore<Record<string, ExerciseState>>({});
   const keyFor = (skillId: string, exerciseId: string) => `${skillId}/${exerciseId}`;
 
@@ -55,6 +55,7 @@ export function createExerciseActions(treeId: string) {
         } else {
           if (attemptId) setStates(key, { attemptId: undefined });
           setStates(key, { message: "Completion recorded." });
+          onCompletion();
         }
         setStates(key, { retry: undefined });
       } catch (error) {

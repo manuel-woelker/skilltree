@@ -17,3 +17,11 @@ Choose six distinct poses from life or reference. Use one minute per pose to pla
 Draw the same pose for thirty seconds, two minutes, and five minutes on separate sheets. Keep the same overall direction in each and use the extra time for relationships between the large masses. Compare which marks added information and which stiffened the pose.
 
 [Art Prof Drawing Basics Track](https://artprof.org/learn/tracks/drawing-basics-track/)
+
+## Show weight with support points {#show-weight-with-support-points}
+
+Choose a seated pose and a leaning pose. Mark the floor or seat contacts first, then sketch the main body flow and the direction of compression.
+
+Each sketch should indicate what supports the weight before you add details.
+
+[Proko torso examples](https://www.proko.com/course-lesson/bean-examples-tilt-lean-twist-and-foreshortening)

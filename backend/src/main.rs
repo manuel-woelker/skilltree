@@ -212,12 +212,37 @@ mod tests {
                 .iter()
                 .map(|skill| skill.id.as_str())
                 .collect::<Vec<_>>(),
-            ["perspective", "shading"]
+            [
+                "line-and-contour",
+                "ellipses-and-axes",
+                "perspective",
+                "shading"
+            ]
         );
+        let perspective = drawing_basics
+            .children
+            .iter()
+            .find(|skill| skill.id == "perspective")
+            .unwrap();
         assert_eq!(
-            drawing_basics.children[0].exercises[0].name,
+            perspective.exercises[0].name,
             "Sketch a room in one-point perspective"
         );
+
+        let mut pending: Vec<_> = tree.skills.iter().collect();
+        let mut skill_count = 0;
+        while let Some(skill) = pending.pop() {
+            assert!((3..=5).contains(&skill.exercises.len()), "{}", skill.id);
+            assert!(
+                skill
+                    .exercises
+                    .iter()
+                    .all(|exercise| !exercise.description.is_empty() && exercise.link.is_some())
+            );
+            skill_count += 1;
+            pending.extend(&skill.children);
+        }
+        assert!((20..=40).contains(&skill_count));
     }
 
     #[test]

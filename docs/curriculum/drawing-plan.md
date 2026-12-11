@@ -1,27 +1,24 @@
-# Drawing curriculum plan
+# Drawing curriculum expansion plan
 
-The curriculum is for beginner to early-intermediate learners practicing
-representational drawing in short, repeatable sessions with pencil and paper
-or an equivalent digital tool.
+Expand the beginner-to-early-intermediate tree to 20–40 skills with 3–5
+exercises in each. Retain every existing skill ID, exercise ID, and exercise
+assignment. The original 11 skills and 27 exercises form the baseline.
 
 ## Phase 1 — Research
 
-- [x] Review published drawing curricula for technical fundamentals,
-  observational practice, figure work, and composition.
-- [x] Summarize the sources, identify what each contributes, and link to
-  the original materials in [Drawing research](drawing-research.md).
+- [x] Audit the baseline against course outlines and individual assignments.
+- [x] Review targeted lessons for the topics the baseline treats briefly.
+- [x] Summarize lesson methods, checks, and gaps in the [research notes](drawing-research.md).
 
 ## Phase 2 — Structuring
 
-- [x] Define the skill hierarchy and note cross-branch learning dependencies.
-- [x] Map every exercise to a skill, a repeatable outcome, and a supporting
-  reference in the [Drawing structure](drawing-structure.md).
-- [x] Preserve the existing skill and exercise IDs so prior activity and demo
-  data still resolve.
+- [x] Define the hierarchy and cross-branch practice routes.
+- [x] Map every exercise to an observable outcome and a reference in the [structure](drawing-structure.md).
+- [x] Compare the structure with baseline IDs and assignments.
 
 ## Phase 3 — Authoring
 
-- [x] Write the overview, skill files, instructions, checks, and reference links.
-- [x] Verify that the authored tree matches the structure, the backend parses
-  it, and all existing IDs still resolve.
-- [x] Run the repository checks and commit the curriculum as a coherent unit.
+- [x] Author the skill files and update the overview hierarchy.
+- [x] Verify counts, instructions, links, hierarchy, and baseline compatibility.
+- [x] Run repository checks and verify the live tree API.
+- [x] Commit the completed curriculum.

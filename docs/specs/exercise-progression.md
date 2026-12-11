@@ -13,6 +13,7 @@ skill levels.
   [Markdown skill tree](markdown-skill-tree.md).
 - Completing an exercise leaves it available for future completions.
 - Each recorded completion awards XP to the exercise's associated skill.
+- A skill starts at level 1.
 - A skill's level increases when its accumulated XP reaches the next level
   threshold.
 - The learner can see each skill's accumulated XP and current level.
@@ -30,5 +31,5 @@ skill levels.
 ## Open questions
 
 - How much XP does a completion award, and where is that amount defined?
-- What is the starting level, and how are XP thresholds calculated?
+- How are XP thresholds calculated?
 - Where is progress stored, and how does it carry over across sessions?

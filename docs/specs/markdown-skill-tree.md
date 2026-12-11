@@ -57,12 +57,14 @@ Learn to show depth using a horizon line and a vanishing point.
 ## Acceptance scenarios
 
 - The overview title and description appear above the skill hierarchy.
-- Skill nodes show their titles and descriptions. Visible branches connect
-  the tree title to top-level skills and each parent skill to its children.
-  File ordering does not affect the parent links.
-- The tree starts with no exercises visible. Clicking a skill or activating it
-  with the keyboard shows its exercises in a detail panel. Selecting another
-  skill replaces those exercises with the new selection's exercises.
+- The tree is in the left pane and skill details are in the right pane. On
+  narrow screens, the panes stack with the tree first.
+- The skill name appears above a circle containing its level. Skills start at
+  level 1. Visible branches connect the tree title to top-level skills and
+  each parent skill to its children. File ordering does not affect parent links.
+- Skill descriptions and exercises appear only in the details pane after
+  selection. Clicking a skill or activating it with the keyboard shows its
+  details, replacing those of the previous selection.
 - Selecting a skill with no exercises shows an empty state in the panel.
 - Unknown parent IDs, duplicate skill IDs, and parent cycles produce a
   diagnostic in place of the tree. Errors tied to a source line include the

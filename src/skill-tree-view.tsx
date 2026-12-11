@@ -1,6 +1,8 @@
 import { createSignal, For, Show } from "solid-js";
 import { type MarkdownFile, parseSkillTree, type Skill, type SkillTree } from "./skill-tree.ts";
 
+const startingLevel = 1;
+
 function SkillBranches(props: { skills: Skill[]; selected: Skill | undefined; onSelect: (skill: Skill) => void }) {
   return (
     <ul class="branches">
@@ -10,14 +12,13 @@ function SkillBranches(props: { skills: Skill[]; selected: Skill | undefined; on
             <button
               type="button"
               class="skill-node"
+              aria-label={`${skill.name}, level ${startingLevel}`}
               aria-pressed={props.selected === skill}
-              aria-controls="skill-exercises"
+              aria-controls="skill-details"
               onClick={() => props.onSelect(skill)}
             >
               <span class="skill-name">{skill.name}</span>
-              <Show when={skill.description}>
-                <span class="skill-description">{skill.description}</span>
-              </Show>
+              <span class="skill-level">{startingLevel}</span>
             </button>
             <Show when={skill.children.length}>
               <SkillBranches skills={skill.children} selected={props.selected} onSelect={props.onSelect} />
@@ -46,7 +47,7 @@ export function SkillTreeView(props: { overview: MarkdownFile; skills: MarkdownF
   const [selected, setSelected] = createSignal<Skill>();
 
   return (
-    <main>
+    <main class="skill-workspace">
       <div class="tree-viewport">
         <div class="tree">
           <header class="tree-root">
@@ -56,11 +57,18 @@ export function SkillTreeView(props: { overview: MarkdownFile; skills: MarkdownF
           <SkillBranches skills={tree.skills} selected={selected()} onSelect={setSelected} />
         </div>
       </div>
-      <div id="skill-exercises" aria-live="polite">
-        <Show when={selected()}>
+      <aside class="details-pane" id="skill-details" aria-label="Skill details" aria-live="polite">
+        <Show
+          when={selected()}
+          fallback={<p class="details-prompt">Select a skill to see its details and exercises.</p>}
+        >
           {(skill) => (
-            <section class="exercise-panel" aria-labelledby="exercise-heading">
-              <h2 id="exercise-heading">{skill().name} exercises</h2>
+            <section aria-labelledby="skill-detail-name">
+              <h2 id="skill-detail-name">{skill().name}</h2>
+              <Show when={skill().description}>
+                <p class="skill-description">{skill().description}</p>
+              </Show>
+              <h3>Exercises</h3>
               <Show when={skill().exercises.length} fallback={<p>This skill has no exercises yet.</p>}>
                 <ul>
                   <For each={skill().exercises}>{(exercise) => <li>{exercise}</li>}</For>
@@ -69,7 +77,7 @@ export function SkillTreeView(props: { overview: MarkdownFile; skills: MarkdownF
             </section>
           )}
         </Show>
-      </div>
+      </aside>
     </main>
   );
 }

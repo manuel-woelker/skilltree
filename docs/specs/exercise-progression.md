@@ -7,6 +7,9 @@
 Make progress from repeated practice visible as experience points (XP) and
 skill levels.
 
+The [exercise actions spec](exercise-actions.md) defines how the service records
+starts and completions. This spec covers XP and levels derived from those events.
+
 ## Requirements
 
 - A learner can record completion of any exercise defined in the

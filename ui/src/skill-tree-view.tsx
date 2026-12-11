@@ -1,4 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
+import { createExerciseActions, ExerciseView } from "./exercise-view.tsx";
 import type { Skill, SkillTree } from "./skill-tree.ts";
 
 const startingLevel = 1;
@@ -30,8 +31,9 @@ function SkillBranches(props: { skills: Skill[]; selected: Skill | undefined; on
   );
 }
 
-export function SkillTreeView(props: { tree: SkillTree }) {
+export function SkillTreeView(props: { tree: SkillTree; treeId: string }) {
   const [selected, setSelected] = createSignal<Skill>();
+  const actions = createExerciseActions(props.treeId);
 
   return (
     <main class="skill-workspace">
@@ -53,8 +55,10 @@ export function SkillTreeView(props: { tree: SkillTree }) {
               </Show>
               <h3>Exercises</h3>
               <Show when={skill().exercises.length} fallback={<p>This skill has no exercises yet.</p>}>
-                <ul>
-                  <For each={skill().exercises}>{(exercise) => <li>{exercise}</li>}</For>
+                <ul class="exercise-list">
+                  <For each={skill().exercises}>
+                    {(exercise) => <ExerciseView exercise={exercise} skillId={skill().id} actions={actions} />}
+                  </For>
                 </ul>
               </Show>
             </>

@@ -20,8 +20,41 @@ pub struct Skill {
     pub id: String,
     pub name: String,
     pub description: String,
-    pub exercises: Vec<String>,
+    pub exercises: Vec<Exercise>,
     pub children: Vec<Skill>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Exercise {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<ExerciseResource>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<ExerciseResource>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ExerciseResource {
+    pub label: String,
+    pub url: String,
+}
+
+impl SkillTree {
+    pub fn contains_exercise(&self, skill_id: &str, exercise_id: &str) -> bool {
+        let mut pending: Vec<_> = self.skills.iter().collect();
+        while let Some(skill) = pending.pop() {
+            if skill.id == skill_id {
+                return skill
+                    .exercises
+                    .iter()
+                    .any(|exercise| exercise.id == exercise_id);
+            }
+            pending.extend(&skill.children);
+        }
+        false
+    }
 }
 
 pub fn is_slug(value: &str) -> bool {
@@ -149,19 +182,9 @@ fn parse_skill(document: &Document<'_>) -> Result<(usize, Skill), Report> {
     let body = &document.lines[heading + 1..];
     let split = body
         .iter()
-        .position(|line| after_marker(line, '-').is_some())
+        .position(|line| is_exercise_heading(line) || after_marker(line, '-').is_some())
         .unwrap_or(body.len());
-    let mut exercises = Vec::new();
-    for (offset, line) in body.iter().enumerate().skip(split) {
-        if !line.is_empty() {
-            let exercise = after_marker(line, '-')
-                .filter(|text| !text.is_empty())
-                .ok_or_else(|| {
-                    document.error(heading + 1 + offset, "Expected an exercise bullet.")
-                })?;
-            exercises.push(exercise.to_owned());
-        }
-    }
+    let exercises = parse_exercises(document, heading + 1 + split)?;
 
     Ok((
         id_index,
@@ -173,6 +196,124 @@ fn parse_skill(document: &Document<'_>) -> Result<(usize, Skill), Report> {
             children: Vec::new(),
         },
     ))
+}
+
+fn is_exercise_heading(line: &str) -> bool {
+    line.strip_prefix('#')
+        .is_some_and(|rest| after_marker(rest, '#').is_some())
+}
+
+fn exercise_resource(line: &str, prefix: &str) -> Option<ExerciseResource> {
+    let (label, url) = line
+        .strip_prefix(prefix)?
+        .strip_suffix(')')?
+        .split_once("](")?;
+    let uri = url.parse::<axum::http::Uri>().ok()?;
+    let authority = uri.authority()?;
+    if label.trim().is_empty()
+        || uri.scheme_str() != Some("https")
+        || authority.as_str().contains('@')
+    {
+        return None;
+    }
+    Some(ExerciseResource {
+        label: label.trim().into(),
+        url: url.into(),
+    })
+}
+
+fn legacy_id(label: &str) -> String {
+    let slug = label
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
+        .to_ascii_lowercase();
+    if slug.is_empty() {
+        use fmt::Write;
+        let mut encoded = String::from("exercise-");
+        for byte in label.bytes() {
+            let _ = write!(encoded, "{byte:02x}");
+        }
+        return encoded;
+    }
+    slug
+}
+
+fn parse_exercises(document: &Document<'_>, mut index: usize) -> Result<Vec<Exercise>, Report> {
+    let mut result = Vec::new();
+    let mut ids = HashSet::new();
+    let headings = document
+        .lines
+        .get(index)
+        .is_some_and(|line| is_exercise_heading(line));
+    while let Some(line) = document.lines.get(index) {
+        let start = index;
+        index += 1;
+        if line.is_empty() {
+            continue;
+        }
+        let (id, name) = if headings {
+            let (name, id) = line
+                .strip_prefix("##")
+                .and_then(|line| line.trim_start().rsplit_once(" {#"))
+                .and_then(|(name, id)| Some((name.trim(), id.strip_suffix('}')?)))
+                .filter(|(name, id)| is_exercise_heading(line) && !name.is_empty() && is_slug(id))
+                .ok_or_else(|| document.error(start, "Expected ## Exercise title {#stable-id}."))?;
+            (id.to_owned(), name)
+        } else {
+            let name = after_marker(line, '-')
+                .filter(|text| !text.is_empty())
+                .ok_or_else(|| document.error(start, "Expected an exercise bullet."))?;
+            (legacy_id(name), name)
+        };
+        if !ids.insert(id.clone()) {
+            return Err(document.error(start, format!("Duplicate exercise ID \"{id}\".")));
+        }
+        let mut exercise = Exercise {
+            id,
+            name: name.into(),
+            description: String::new(),
+            link: None,
+            image: None,
+        };
+        if headings {
+            let mut description = Vec::new();
+            while let Some(line) = document
+                .lines
+                .get(index)
+                .filter(|line| !is_exercise_heading(line))
+            {
+                if line.starts_with("![") {
+                    let resource = exercise_resource(line, "![")
+                        .filter(|_| exercise.image.is_none())
+                        .ok_or_else(|| {
+                            document.error(
+                                index,
+                                "Expected one Markdown image with an HTTPS URL and alt text.",
+                            )
+                        })?;
+                    exercise.image = Some(resource);
+                } else if line.starts_with('[') {
+                    let resource = exercise_resource(line, "[")
+                        .filter(|_| exercise.link.is_none())
+                        .ok_or_else(|| {
+                            document.error(
+                                index,
+                                "Expected one Markdown link with an HTTPS URL and label.",
+                            )
+                        })?;
+                    exercise.link = Some(resource);
+                } else {
+                    description.push(*line);
+                }
+                index += 1;
+            }
+            exercise.description = description.join("\n").trim().into();
+        }
+        result.push(exercise);
+    }
+    Ok(result)
 }
 
 fn finish_branch(path: &mut Vec<Skill>, roots: &mut Vec<Skill>) {
@@ -328,7 +469,24 @@ mod tests {
         );
         assert_eq!(skill.id, "example");
         assert_eq!(skill.description, "Practice depth.");
-        assert_eq!(skill.exercises, ["Sketch a room"]);
+        assert_eq!(skill.exercises[0].name, "Sketch a room");
+    }
+
+    #[test]
+    fn reads_exercise_instructions_and_optional_resources() {
+        let skill = fixture(
+            "example.skill.md",
+            "---\nid: example\n---\n# Example\n\n## Sketch a room {#room}\n\nPractice depth.\n\n[Guide](https://example.com/guide)\n![Reference sketch](https://example.com/sketch.png)\n",
+        );
+        let exercise = &skill.exercises[0];
+        assert_eq!(exercise.id, "room");
+        assert_eq!(exercise.description, "Practice depth.");
+        assert_eq!(exercise.link.as_ref().unwrap().label, "Guide");
+        assert_eq!(
+            exercise.image.as_ref().unwrap().url,
+            "https://example.com/sketch.png"
+        );
+        assert!(exercise_resource("[Unsafe](javascript:alert())", "[").is_none());
     }
 
     #[test]

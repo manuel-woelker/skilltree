@@ -4,8 +4,10 @@ import { SkillTreeView } from "./skill-tree-view.tsx";
 import type { SkillTree } from "./skill-tree.ts";
 import "./style.css";
 
+const treeId = "drawing";
+
 async function loadDrawing(): Promise<SkillTree> {
-  const response = await fetch("/api/skill-trees/drawing");
+  const response = await fetch(`/api/skill-trees/${treeId}`);
   if (!response.ok) {
     const body = await response.json().catch(() => undefined);
     const message = typeof body?.error === "string" ? body.error : `HTTP ${response.status}`;
@@ -33,7 +35,7 @@ function App() {
           </main>
         )}
       </Match>
-      <Match when={tree()}>{(data) => <SkillTreeView tree={data()} />}</Match>
+      <Match when={tree()}>{(data) => <SkillTreeView tree={data()} treeId={treeId} />}</Match>
     </Switch>
   );
 }

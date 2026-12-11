@@ -26,9 +26,13 @@ pub struct ApiError {
 
 impl ApiError {
     pub fn not_found() -> Self {
+        Self::client(StatusCode::NOT_FOUND, "This skill tree doesn’t exist.")
+    }
+
+    pub fn client(status: StatusCode, message: &'static str) -> Self {
         Self {
-            status: StatusCode::NOT_FOUND,
-            message: "This skill tree doesn’t exist.".into(),
+            status,
+            message: message.into(),
             report: None,
         }
     }

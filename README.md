@@ -10,6 +10,14 @@ and serves it to the frontend as JSON. Edit the overview and skill files in
 `skill-trees/drawing/`, then reload the app to see the changes.
 See the [Markdown format](docs/specs/markdown-skill-tree.md) for the YAML hierarchy.
 
+## How do I record exercise practice?
+
+Select a skill to see exercise instructions. Use **Start exercise**, then
+**Complete attempt**, or use **Complete without starting** to record a
+standalone completion. The local service appends timestamped events to
+`data/events.jsonl`. See [exercise actions](docs/specs/exercise-actions.md) for
+the API and log format.
+
 ## How will progression work?
 
 - Each exercise belongs to a skill and can be completed multiple times.
@@ -34,6 +42,13 @@ together. Vite proxies `/api` to the service on `127.0.0.1:3000`. Run
 and uses Bash, curl, and sha256sum to bootstrap the pinned tool-tool binary.
 Tool-tool provisions Rust, Node, pnpm, and Nao using the versions and checksums in
 `.tool-tool/`.
+
+To use a different event log with a standalone backend, pass the definitions
+folder, listen address, and event file as arguments:
+
+```sh
+./t cargo run --locked --manifest-path backend/Cargo.toml -- skill-trees 127.0.0.1:3000 data/events.jsonl
+```
 
 ## How do I check or build a change?
 

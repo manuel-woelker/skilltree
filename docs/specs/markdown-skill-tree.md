@@ -54,7 +54,11 @@ id: perspective
 
 Learn to show depth using a horizon line and a vanishing point.
 
-- Sketch a room in one-point perspective
+## Sketch a room in one-point perspective {#sketch-room}
+
+Place a vanishing point on the horizon, then draw the room edges toward it.
+
+[Reference](https://example.com/perspective)
 ```
 
 - Skill front matter supports an `id` as an unquoted lowercase slug, such as
@@ -62,8 +66,15 @@ Learn to show depth using a horizon line and a vanishing point.
   between segments.
 - Keep an ID stable when renaming a skill file or changing its title.
 - After the front matter, add a single `#` skill title, a plain-text
-  description, and zero or more single-line `- ` exercise bullets.
-  Existing skills without a description can still be displayed.
+  description, and zero or more exercise headings in the form
+  `## Exercise title {#stable-id}`. Keep exercise IDs unique within a skill
+  and retain them when changing titles. Add plain-text instructions beneath
+  the heading. An optional standalone Markdown link or image with an HTTPS
+  URL can follow the instructions. Use at most one of each.
+- Existing single-line `- ` exercise bullets still load with no instructions.
+  Their IDs derive from the label. For stable identity across renames, convert
+  them to headings and copy their existing IDs before changing the titles.
+  Use either exercise headings or bullets within a skill.
 - The tree must contain at least one skill. Exercises display in the order
   written in their skill file.
 
@@ -89,7 +100,8 @@ Learn to show depth using a horizon line and a vanishing point.
 The Rust service handles `GET /api/skill-trees/{id}`, using the tree folder
 slug as the ID. It serves a JSON object with `title`, `description`, and
 `skills`. Each skill has `id`, `name`, `description`, `exercises` as an array
-of strings, and `children` as an array of skills. The service reads and
+of objects with `id`, `name`, `description`, and optional `link` and `image`
+objects (`label` and `url`), and `children` as an array of skills. The service reads and
 validates the files per request.
 
 An unknown tree returns HTTP 404. A malformed definition returns HTTP 500

@@ -1,15 +1,25 @@
+mod events;
+mod exercise_api;
 mod http_error;
 mod report;
 mod skill_tree;
 
-use std::{error::Error, io, net::SocketAddr, path::PathBuf, process::ExitCode, sync::Arc};
+use std::{
+    error::Error,
+    io,
+    net::SocketAddr,
+    path::{Path as FsPath, PathBuf},
+    process::ExitCode,
+    sync::{Arc, Mutex},
+};
 
 use axum::{
     Json, Router,
     extract::{Path, State},
     middleware,
-    routing::get,
+    routing::{get, post},
 };
+use events::EventLog;
 use http_error::{ApiError, error_boundary};
 use report::{Report, WithContext};
 use skill_tree::{DefinitionDiagnostic, SkillTree, is_slug, load};
@@ -28,36 +38,41 @@ fn tree_load_error(report: Report) -> ApiError {
     ApiError::internal(report)
 }
 
-async fn get_tree(
-    State(root): State<Arc<PathBuf>>,
-    Path(id): Path<String>,
-) -> Result<Json<SkillTree>, ApiError> {
-    if !is_slug(&id) {
+struct AppState {
+    root: PathBuf,
+    events: Mutex<EventLog>,
+}
+
+fn load_tree(root: &FsPath, id: &str) -> Result<SkillTree, ApiError> {
+    if !is_slug(id) {
+        return Err(ApiError::not_found());
+    }
+    let directory = root.join(id);
+    let metadata = match directory.symlink_metadata() {
+        Err(source) if source.kind() == io::ErrorKind::NotFound => {
+            return Err(ApiError::not_found());
+        }
+        result => result
+            .with_context(|| format!("inspect skill tree directory {}", directory.display()))
+            .map_err(ApiError::internal)?,
+    };
+    if !metadata.is_dir() {
         return Err(ApiError::not_found());
     }
 
-    tokio::task::spawn_blocking(move || {
-        let directory = root.join(&id);
-        let metadata = match directory.symlink_metadata() {
-            Err(source) if source.kind() == io::ErrorKind::NotFound => {
-                return Err(ApiError::not_found());
-            }
-            result => result
-                .with_context(|| format!("inspect skill tree directory {}", directory.display()))
-                .map_err(ApiError::internal)?,
-        };
-        if !metadata.is_dir() {
-            return Err(ApiError::not_found());
-        }
+    load(&directory, id)
+        .with_context(|| format!("load skill tree {id}"))
+        .map_err(tree_load_error)
+}
 
-        load(&directory, &id)
-            .with_context(|| format!("load skill tree {id}"))
-            .map(Json)
-            .map_err(tree_load_error)
-    })
-    .await
-    .with_context(|| "join the skill tree reader task")
-    .map_err(ApiError::internal)?
+async fn get_tree(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<Json<SkillTree>, ApiError> {
+    tokio::task::spawn_blocking(move || load_tree(&state.root, &id).map(Json))
+        .await
+        .with_context(|| "join the skill tree reader task")
+        .map_err(ApiError::internal)?
 }
 
 async fn run() -> Result<(), Report> {
@@ -68,19 +83,29 @@ async fn run() -> Result<(), Report> {
         .unwrap_or_else(|| "127.0.0.1:3000".into())
         .parse()
         .with_context(|| "parse the API listen address")?;
+    let event_path = PathBuf::from(args.next().unwrap_or_else(|| "data/events.jsonl".into()));
     if args.next().is_some() {
         return Err(Report::message(
-            "Usage: skilltree-backend [definitions-root] [listen-address]",
+            "Usage: skilltree-backend [definitions-root] [listen-address] [event-log]",
         ));
     }
 
-    let app = Router::new()
-        .route("/api/skill-trees/{id}", get(get_tree))
-        .layer(middleware::from_fn(error_boundary))
-        .with_state(Arc::new(root));
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .with_context(|| format!("bind the Skilltree API to {address}"))?;
+    let events = Mutex::new(EventLog::open(&event_path)?);
+    let app = Router::new()
+        .route("/api/skill-trees/{id}", get(get_tree))
+        .route(
+            "/api/skill-trees/{tree}/skills/{skill}/exercises/{exercise}/start",
+            post(exercise_api::start),
+        )
+        .route(
+            "/api/skill-trees/{tree}/skills/{skill}/exercises/{exercise}/complete",
+            post(exercise_api::complete),
+        )
+        .layer(middleware::from_fn(error_boundary))
+        .with_state(Arc::new(AppState { root, events }));
     let actual_address = listener
         .local_addr()
         .with_context(|| "read the bound API address")?;
@@ -106,18 +131,15 @@ async fn main() -> ExitCode {
 mod tests {
     use super::*;
     use axum::{http::StatusCode, response::IntoResponse};
-    use std::path::Path as FsPath;
 
-    fn definitions() -> State<Arc<PathBuf>> {
-        State(Arc::new(
-            FsPath::new(env!("CARGO_MANIFEST_DIR")).join("../skill-trees"),
-        ))
+    fn definitions() -> PathBuf {
+        FsPath::new(env!("CARGO_MANIFEST_DIR")).join("../skill-trees")
     }
 
-    #[tokio::test]
-    async fn serves_drawing_from_the_filesystem() {
-        let response = get_tree(definitions(), Path("drawing".into())).await;
-        let Ok(Json(tree)) = response else {
+    #[test]
+    fn serves_drawing_from_the_filesystem() {
+        let response = load_tree(&definitions(), "drawing");
+        let Ok(tree) = response else {
             panic!("Drawing should load");
         };
         assert_eq!(tree.title, "Drawing");
@@ -138,15 +160,15 @@ mod tests {
             ["perspective", "shading"]
         );
         assert_eq!(
-            drawing_basics.children[0].exercises,
-            ["Sketch a room in one-point perspective"]
+            drawing_basics.children[0].exercises[0].name,
+            "Sketch a room in one-point perspective"
         );
     }
 
-    #[tokio::test]
-    async fn rejects_unknown_trees_and_non_slug_paths() {
+    #[test]
+    fn rejects_unknown_trees_and_non_slug_paths() {
         for id in ["missing", "../drawing", "drawing/.."] {
-            let response = get_tree(definitions(), Path(id.into())).await;
+            let response = load_tree(&definitions(), id);
             let error = response.err().expect("invalid tree ID should fail");
             assert_eq!(error.into_response().status(), StatusCode::NOT_FOUND);
         }

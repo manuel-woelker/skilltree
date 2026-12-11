@@ -81,15 +81,18 @@ Place a vanishing point on the horizon, then draw the room edges toward it.
 ## Acceptance scenarios
 
 - The tree is in the left pane and skill details are in the right pane. On
-  narrow screens, the panes stack with the tree first.
+  narrow screens, the panes stack with the tree first. Both panes scroll
+  independently beneath the shared header.
 - The full-width header shows the tree title before and after skill selection.
   The details pane shows the tree description before selection.
-- The skill name appears above a circle containing its level. Skills start at
-  level 1. Visible branches connect each parent skill to its children.
-  Nesting in the overview determines parent links. A skill omitted from the
-  overview hierarchy appears at the top level.
+- Each skill appears as a directory-style row with its name and a circular
+  level indicator. Child rows are indented. Top-level branches start open and
+  deeper branches start collapsed. The disclosure button expands or collapses
+  children independently of selecting the skill. Nesting in the overview
+  determines parent links. Omitted skills appear at the top level.
 - Clicking a skill or activating it with the keyboard shows its name,
-  description, and exercises in the details pane, replacing its prior content.
+  description, and exercises at the top of the details pane. Selecting another
+  skill preserves the tree's scroll position.
 - Selecting a skill with no exercises shows an empty state in the panel.
 - Unknown or repeated hierarchy entries, duplicate skill IDs, and malformed
   indentation produce a diagnostic in place of the tree. Errors tied to a

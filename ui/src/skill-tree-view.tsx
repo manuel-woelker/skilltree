@@ -1,4 +1,5 @@
 import { createMemo, createResource, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { createStore } from "solid-js/store";
 import { createExerciseActions, ExerciseView } from "./exercise-view.tsx";
 import { fetchProgress } from "./skill-progress.ts";
 import type { Skill, SkillTree } from "./skill-tree.ts";
@@ -8,32 +9,43 @@ function SkillBranches(props: {
   selected: Skill | undefined;
   onSelect: (skill: Skill) => void;
   levelFor: (id: string) => number | undefined;
+  isExpanded: (id: string) => boolean;
+  onToggle: (id: string) => void;
 }) {
   return (
     <ul class="branches">
       <For each={props.skills}>
         {(skill) => {
           const level = () => props.levelFor(skill.id);
+          const expanded = () => props.isExpanded(skill.id);
           return (
             <li class="branch">
-              <button
-                type="button"
-                class="skill-node"
-                aria-label={level() === undefined ? skill.name : `${skill.name}, level ${level()}`}
-                aria-pressed={props.selected === skill}
-                aria-controls="skill-details"
-                onClick={() => props.onSelect(skill)}
-              >
-                <span class="skill-name">{skill.name}</span>
-                <span class="skill-level">{level() ?? "—"}</span>
-              </button>
-              <Show when={skill.children.length}>
-                <SkillBranches
-                  skills={skill.children}
-                  selected={props.selected}
-                  onSelect={props.onSelect}
-                  levelFor={props.levelFor}
-                />
+              <div class="skill-row">
+                <Show when={skill.children.length} fallback={<span class="branch-spacer" aria-hidden="true" />}>
+                  <button
+                    class="branch-toggle"
+                    type="button"
+                    aria-expanded={expanded()}
+                    aria-label={`${expanded() ? "Collapse" : "Expand"} ${skill.name}`}
+                    onClick={() => props.onToggle(skill.id)}
+                  >
+                    <span aria-hidden="true" />
+                  </button>
+                </Show>
+                <button
+                  type="button"
+                  class="skill-node"
+                  aria-label={level() === undefined ? skill.name : `${skill.name}, level ${level()}`}
+                  aria-pressed={props.selected === skill}
+                  aria-controls="skill-details"
+                  onClick={() => props.onSelect(skill)}
+                >
+                  <span class="skill-name">{skill.name}</span>
+                  <span class="skill-level">{level() ?? "—"}</span>
+                </button>
+              </div>
+              <Show when={skill.children.length && expanded()}>
+                <SkillBranches {...props} skills={skill.children} />
               </Show>
             </li>
           );
@@ -50,6 +62,17 @@ export function SkillTreeView(props: {
   controls: () => JSX.Element;
 }) {
   const [selected, setSelected] = createSignal<Skill>();
+  const [expanded, setExpanded] = createStore<Record<string, boolean>>(
+    Object.fromEntries(props.tree.skills.map((skill) => [skill.id, true])),
+  );
+  let detailsPane: HTMLElement | undefined;
+
+  function selectSkill(skill: Skill) {
+    if (selected() === skill) return;
+    setSelected(skill);
+    if (detailsPane) detailsPane.scrollTop = 0;
+  }
+
   const [progress, { refetch }] = createResource(() => fetchProgress(props.treeId, props.universe));
   const refreshProgress = () => void refetch();
   const data = () => {
@@ -75,17 +98,17 @@ export function SkillTreeView(props: {
         <h1>{props.tree.title}</h1>
         {props.controls()}
       </header>
-      <div class="tree-viewport">
-        <div class="tree">
-          <SkillBranches
-            skills={props.tree.skills}
-            selected={selected()}
-            onSelect={setSelected}
-            levelFor={(id) => bySkill().get(id)?.level}
-          />
-        </div>
-      </div>
-      <aside class="details-pane" id="skill-details" aria-label="Skill details" aria-live="polite">
+      <nav class="tree-viewport" aria-label="Skill tree">
+        <SkillBranches
+          skills={props.tree.skills}
+          selected={selected()}
+          onSelect={selectSkill}
+          levelFor={(id) => bySkill().get(id)?.level}
+          isExpanded={(id) => expanded[id] === true}
+          onToggle={(id) => setExpanded(id, expanded[id] !== true)}
+        />
+      </nav>
+      <aside ref={detailsPane} class="details-pane" id="skill-details" aria-label="Skill details" aria-live="polite">
         <Show when={progress.loading && !progress.latest}>
           <p role="status">Loading skill progress…</p>
         </Show>

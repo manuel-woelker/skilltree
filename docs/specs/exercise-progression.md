@@ -17,14 +17,19 @@ level 3. Parent, child, and sibling skills progress independently.
 
 The Rust service projects recorded JSONL events into a rebuildable SQLite
 database beside the log, named `<event-log>.progress.sqlite3`. It aggregates
-completion counts by user, tree, and skill. The checkpoint and aggregates
+completion counts by user, tree, skill, and exercise. It also keeps the
+timestamp of the last recorded completion for each exercise.
+The checkpoint and aggregates
 advance in the same SQLite transaction. Startup and progress reads apply any
 unprojected events in append order. The SQLite database can be deleted while
 the server is stopped and will be rebuilt on startup from the JSONL log.
 
 `GET /api/skill-trees/{id}/progress` returns the local user's progress as
-`{ xpPerLevel, skills }`. Each skill in the tree has an entry with
-`skillId`, `xp`, `level`, `completions`, and `xpToNextLevel`. An unknown tree
+`{ xpPerLevel, skills, exercises }`. Each skill in the tree has an entry with
+`skillId`, `xp`, `level`, `completions`, and `xpToNextLevel`. Each exercise
+has an entry with `skillId`, `exerciseId`, `completions`, and
+`lastCompletedAt`. An exercise without completions has a zero count and a
+null timestamp. An unknown tree
 returns HTTP 404. If projection fails, the endpoint returns the regular JSON
 error and request ID so the UI can report the failure and allow a retry.
 Exercise action responses confirm persistence in JSONL independently of
@@ -35,6 +40,9 @@ whether the read model has caught up.
 - The circle on each skill node shows its current level.
 - The selected skill's details show its level, total XP, and XP remaining until
   the next level. Exercise controls and instructions remain available.
+- Each exercise shows its total completions and its last completion as a
+  relative date. Hovering over the relative date shows the exact local date
+  and time. Exercises without history show zero completions and “Never completed.”
 - After either kind of completion, the UI refreshes progress without clearing
   the current skill selection. If refreshing fails, it reports the error and
   offers a retry without resubmitting the exercise action.
@@ -46,6 +54,9 @@ whether the read model has caught up.
   effect.
 - Repeating a completion with a different event ID earns XP again. Retrying the
   same event ID leaves XP and completions unchanged.
+- Completing one exercise updates its count and last completion date. A start
+  or retry leaves those values unchanged, and other exercise cards keep their
+  own values.
 - The tenth completion takes a skill from level 1 at 90 XP to level 2 at
   100 XP, and the details show 100 XP remaining until level 3.
 - Events recorded while the read model is behind are applied after restart or

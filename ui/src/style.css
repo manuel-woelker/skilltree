@@ -302,3 +302,14 @@ main {
   inline-size: 100%;
   accent-color: var(--accent);
 }
+
+.exercise-history {
+  margin-block: 0.25rem 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.exercise-history time {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.15em;
+}

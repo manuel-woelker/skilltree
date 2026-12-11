@@ -6,9 +6,17 @@ export interface SkillProgress {
   xpToNextLevel: number;
 }
 
+export interface ExerciseProgress {
+  skillId: string;
+  exerciseId: string;
+  completions: number;
+  lastCompletedAt: string | null;
+}
+
 export interface TreeProgress {
   xpPerLevel: number;
   skills: SkillProgress[];
+  exercises: ExerciseProgress[];
 }
 
 export async function fetchProgress(treeId: string): Promise<{ data: TreeProgress } | { error: string }> {

@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, Show } from "solid-js";
+import { createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { createExerciseActions, ExerciseView } from "./exercise-view.tsx";
 import { fetchProgress } from "./skill-progress.ts";
 import type { Skill, SkillTree } from "./skill-tree.ts";
@@ -56,6 +56,12 @@ export function SkillTreeView(props: { tree: SkillTree; treeId: string }) {
     return result && "error" in result ? result.error : undefined;
   };
   const bySkill = createMemo(() => new Map(data()?.skills.map((skill) => [skill.skillId, skill])));
+  const byExercise = createMemo(
+    () => new Map(data()?.exercises.map((exercise) => [`${exercise.skillId}/${exercise.exerciseId}`, exercise])),
+  );
+  const [now, setNow] = createSignal(Date.now());
+  const clock = window.setInterval(() => setNow(Date.now()), 60_000);
+  onCleanup(() => window.clearInterval(clock));
   const actions = createExerciseActions(props.treeId, refreshProgress);
 
   return (
@@ -114,7 +120,15 @@ export function SkillTreeView(props: { tree: SkillTree; treeId: string }) {
               <Show when={skill().exercises.length} fallback={<p>This skill has no exercises yet.</p>}>
                 <ul class="exercise-list">
                   <For each={skill().exercises}>
-                    {(exercise) => <ExerciseView exercise={exercise} skillId={skill().id} actions={actions} />}
+                    {(exercise) => (
+                      <ExerciseView
+                        exercise={exercise}
+                        skillId={skill().id}
+                        actions={actions}
+                        progress={byExercise().get(`${skill().id}/${exercise.id}`)}
+                        now={now()}
+                      />
+                    )}
                   </For>
                 </ul>
               </Show>

@@ -1,5 +1,6 @@
 import { Show } from "solid-js";
 import { createStore } from "solid-js/store";
+import type { ExerciseProgress } from "./skill-progress.ts";
 import type { Exercise } from "./skill-tree.ts";
 
 type Action = "start" | "complete";
@@ -67,10 +68,31 @@ export function createExerciseActions(treeId: string, onCompletion: () => void) 
   };
 }
 
+const relativeTime = new Intl.RelativeTimeFormat("en", { numeric: "always" });
+const exactTime = new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "long" });
+const relativeUnits = [
+  ["year", 365 * 24 * 60 * 60],
+  ["month", 30 * 24 * 60 * 60],
+  ["week", 7 * 24 * 60 * 60],
+  ["day", 24 * 60 * 60],
+  ["hour", 60 * 60],
+  ["minute", 60],
+] as const;
+
+function relativeCompletion(timestamp: string, now: number): string {
+  const age = Math.max(0, (now - Date.parse(timestamp)) / 1000);
+  for (const [unit, seconds] of relativeUnits) {
+    if (age >= seconds) return relativeTime.format(-Math.floor(age / seconds), unit);
+  }
+  return "just now";
+}
+
 export function ExerciseView(props: {
   exercise: Exercise;
   skillId: string;
   actions: ReturnType<typeof createExerciseActions>;
+  progress: ExerciseProgress | undefined;
+  now: number;
 }) {
   const state = () => props.actions.state(props.skillId, props.exercise.id);
   const record = (action: Action, attemptId?: string) =>
@@ -79,6 +101,23 @@ export function ExerciseView(props: {
   return (
     <li class="exercise-card">
       <h4>{props.exercise.name}</h4>
+      <Show when={props.progress}>
+        {(progress) => (
+          <p class="exercise-history">
+            {progress().completions} {progress().completions === 1 ? "completion" : "completions"} ·{" "}
+            <Show when={progress().lastCompletedAt} fallback="Never completed">
+              {(timestamp) => (
+                <>
+                  Last completed{" "}
+                  <time dateTime={timestamp()} title={exactTime.format(new Date(timestamp()))}>
+                    {relativeCompletion(timestamp(), props.now)}
+                  </time>
+                </>
+              )}
+            </Show>
+          </p>
+        )}
+      </Show>
       <Show when={props.exercise.description}>
         <p class="exercise-instructions">{props.exercise.description}</p>
       </Show>

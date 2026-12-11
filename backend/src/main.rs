@@ -101,11 +101,10 @@ async fn get_progress(
             .lock()
             .map_err(|_| read_error(Report::message("The progress database lock was poisoned.")))?;
         progress.catch_up(events.history()).map_err(read_error)?;
-        let counts = progress.counts(LOCAL_USER, &id).map_err(read_error)?;
-        Ok((
-            [(CACHE_CONTROL, "no-store")],
-            Json(TreeProgress::for_tree(&tree, counts)),
-        ))
+        let data = progress
+            .tree_progress(LOCAL_USER, &id, &tree)
+            .map_err(read_error)?;
+        Ok(([(CACHE_CONTROL, "no-store")], Json(data)))
     })
     .await
     .with_context(|| "join the skill progress reader task")

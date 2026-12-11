@@ -15,7 +15,7 @@ use crate::{
     skill_tree::SkillTree,
 };
 
-const PROJECTION_VERSION: u32 = 1;
+const PROJECTION_VERSION: u32 = 2;
 const XP_PER_COMPLETION: i64 = 10;
 const XP_PER_LEVEL: i64 = 100;
 
@@ -28,6 +28,7 @@ pub struct ProgressStore {
 pub struct TreeProgress {
     xp_per_level: i64,
     skills: Vec<SkillProgress>,
+    exercises: Vec<ExerciseProgress>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -38,6 +39,15 @@ struct SkillProgress {
     level: i64,
     completions: i64,
     xp_to_next_level: i64,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ExerciseProgress {
+    skill_id: String,
+    exercise_id: String,
+    completions: i64,
+    last_completed_at: Option<String>,
 }
 
 impl SkillProgress {
@@ -54,17 +64,38 @@ impl SkillProgress {
 }
 
 impl TreeProgress {
-    pub fn for_tree(tree: &SkillTree, mut counts: HashMap<String, i64>) -> Self {
+    fn for_tree(
+        tree: &SkillTree,
+        mut counts: HashMap<String, i64>,
+        history: Vec<ExerciseProgress>,
+    ) -> Self {
+        let mut history: HashMap<_, _> = history
+            .into_iter()
+            .map(|entry| ((entry.skill_id.clone(), entry.exercise_id.clone()), entry))
+            .collect();
+        let mut exercises = Vec::new();
         let mut skills = Vec::new();
         let mut pending: Vec<_> = tree.skills.iter().rev().collect();
         while let Some(skill) = pending.pop() {
             let count = counts.remove(&skill.id).unwrap_or_default();
             skills.push(SkillProgress::new(skill.id.clone(), count));
+            for exercise in &skill.exercises {
+                let key = (skill.id.clone(), exercise.id.clone());
+                let entry = history.remove(&key);
+                let (skill_id, exercise_id) = key;
+                exercises.push(entry.unwrap_or(ExerciseProgress {
+                    skill_id,
+                    exercise_id,
+                    completions: 0,
+                    last_completed_at: None,
+                }));
+            }
             pending.extend(skill.children.iter().rev());
         }
         Self {
             xp_per_level: XP_PER_LEVEL,
             skills,
+            exercises,
         }
     }
 }
@@ -102,6 +133,15 @@ impl ProgressStore {
                 skill_id TEXT NOT NULL,
                 completions INTEGER NOT NULL CHECK (completions >= 0),
                 PRIMARY KEY (user_id, tree_id, skill_id)
+            ) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS exercise_progress (
+                user_id TEXT NOT NULL,
+                tree_id TEXT NOT NULL,
+                skill_id TEXT NOT NULL,
+                exercise_id TEXT NOT NULL,
+                completions INTEGER NOT NULL CHECK (completions > 0),
+                last_completed_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, tree_id, skill_id, exercise_id)
             ) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS projection_checkpoint (
                 singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
@@ -143,6 +183,7 @@ impl ProgressStore {
         }
         if valid_position.is_none() {
             transaction.execute("DELETE FROM skill_progress", [])?;
+            transaction.execute("DELETE FROM exercise_progress", [])?;
         }
 
         {
@@ -152,12 +193,26 @@ impl ProgressStore {
                  ON CONFLICT (user_id, tree_id, skill_id)
                  DO UPDATE SET completions = completions + 1",
             )?;
+            let mut upsert_exercise = transaction.prepare_cached(
+                "INSERT INTO exercise_progress (user_id, tree_id, skill_id, exercise_id, completions, last_completed_at)
+                 VALUES (?1, ?2, ?3, ?4, 1, ?5)
+                 ON CONFLICT (user_id, tree_id, skill_id, exercise_id)
+                 DO UPDATE SET completions = completions + 1,
+                               last_completed_at = excluded.last_completed_at",
+            )?;
             for event in &history[valid_position.unwrap_or(0)..] {
                 if event.kind == EventKind::ExerciseCompleted {
                     upsert.execute(params![
                         event.user_id,
                         event.exercise.tree_id,
                         event.exercise.skill_id
+                    ])?;
+                    upsert_exercise.execute(params![
+                        event.user_id,
+                        event.exercise.tree_id,
+                        event.exercise.skill_id,
+                        event.exercise.exercise_id,
+                        event.timestamp
                     ])?;
                 }
             }
@@ -176,7 +231,37 @@ impl ProgressStore {
         transaction.commit()
     }
 
-    pub fn counts(&self, user: &str, tree: &str) -> Result<HashMap<String, i64>, Report> {
+    pub fn tree_progress(
+        &self,
+        user: &str,
+        tree_id: &str,
+        tree: &SkillTree,
+    ) -> Result<TreeProgress, Report> {
+        let counts = self.counts(user, tree_id)?;
+        let exercises = self
+            .read_exercises(user, tree_id)
+            .with_context(|| format!("read exercise completion history for tree {tree_id}"))?;
+        Ok(TreeProgress::for_tree(tree, counts, exercises))
+    }
+
+    fn read_exercises(&self, user: &str, tree: &str) -> rusqlite::Result<Vec<ExerciseProgress>> {
+        let mut query = self.connection.prepare_cached(
+            "SELECT skill_id, exercise_id, completions, last_completed_at
+             FROM exercise_progress WHERE user_id = ?1 AND tree_id = ?2",
+        )?;
+        query
+            .query_map(params![user, tree], |row| {
+                Ok(ExerciseProgress {
+                    skill_id: row.get(0)?,
+                    exercise_id: row.get(1)?,
+                    completions: row.get(2)?,
+                    last_completed_at: Some(row.get(3)?),
+                })
+            })?
+            .collect()
+    }
+
+    fn counts(&self, user: &str, tree: &str) -> Result<HashMap<String, i64>, Report> {
         self.read_counts(user, tree)
             .with_context(|| format!("read progress for tree {tree}"))
     }
@@ -262,6 +347,56 @@ mod tests {
         let mut store = ProgressStore::open(&index).unwrap();
         store.catch_up(restored.history()).unwrap();
         assert_eq!(store.counts(LOCAL_USER, "drawing").unwrap(), expected);
+    }
+
+    #[test]
+    fn backfills_exercise_history_from_an_older_projection() {
+        let directory = tempfile::tempdir().unwrap();
+        let event_path = directory.path().join("events.jsonl");
+        let index = directory.path().join("progress.sqlite3");
+        let mut events = EventLog::open(&event_path).unwrap();
+        events
+            .append(action(1, EventKind::ExerciseCompleted, "fundamentals"))
+            .unwrap();
+        let mut another = action(2, EventKind::ExerciseCompleted, "fundamentals");
+        another.exercise.exercise_id = "another-exercise".into();
+        events.append(another).unwrap();
+        let latest = events
+            .append(action(3, EventKind::ExerciseCompleted, "fundamentals"))
+            .unwrap()
+            .0;
+        events
+            .append(action(4, EventKind::ExerciseStarted, "fundamentals"))
+            .unwrap();
+
+        {
+            let mut store = ProgressStore::open(&index).unwrap();
+            store.catch_up(events.history()).unwrap();
+            store
+                .connection
+                .execute_batch(
+                    "DROP TABLE exercise_progress; UPDATE projection_checkpoint SET version = 1;",
+                )
+                .unwrap();
+        }
+        let mut store = ProgressStore::open(&index).unwrap();
+        store.catch_up(events.history()).unwrap();
+        store.catch_up(events.history()).unwrap();
+        assert_eq!(
+            store.counts(LOCAL_USER, "drawing").unwrap()["fundamentals"],
+            3
+        );
+        let history = store.read_exercises(LOCAL_USER, "drawing").unwrap();
+        let exercise = history
+            .iter()
+            .find(|row| row.exercise_id == "exercise")
+            .unwrap();
+        assert_eq!(history.len(), 2);
+        assert_eq!(exercise.completions, 2);
+        assert_eq!(
+            exercise.last_completed_at.as_deref(),
+            Some(latest.timestamp.as_str())
+        );
     }
 
     #[test]

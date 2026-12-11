@@ -1,30 +1,31 @@
+mod http_error;
+mod report;
 mod skill_tree;
 
-use std::{io, net::SocketAddr, path::PathBuf, sync::Arc};
+use std::{error::Error, io, net::SocketAddr, path::PathBuf, process::ExitCode, sync::Arc};
 
 use axum::{
     Json, Router,
     extract::{Path, State},
-    http::StatusCode,
+    middleware,
     routing::get,
 };
-use serde::Serialize;
-use skill_tree::{SkillTree, is_slug, load};
+use http_error::{ApiError, error_boundary};
+use report::{Report, WithContext};
+use skill_tree::{DefinitionDiagnostic, SkillTree, is_slug, load};
 
-#[derive(Serialize)]
-struct ErrorBody {
-    error: String,
-}
-
-type ApiError = (StatusCode, Json<ErrorBody>);
-
-fn error(status: StatusCode, message: impl Into<String>) -> ApiError {
-    (
-        status,
-        Json(ErrorBody {
-            error: message.into(),
-        }),
-    )
+fn tree_load_error(report: Report) -> ApiError {
+    let diagnostic = report
+        .source()
+        .and_then(|source| source.downcast_ref::<DefinitionDiagnostic>());
+    if let Some(diagnostic) = diagnostic {
+        let message = match diagnostic.location() {
+            Some(location) => format!("The skill tree definition is invalid. Check {location}."),
+            None => "The skill tree definition is invalid.".into(),
+        };
+        return ApiError::internal_with_message(report, message);
+    }
+    ApiError::internal(report)
 }
 
 async fn get_tree(
@@ -32,65 +33,79 @@ async fn get_tree(
     Path(id): Path<String>,
 ) -> Result<Json<SkillTree>, ApiError> {
     if !is_slug(&id) {
-        return Err(error(StatusCode::NOT_FOUND, "Unknown skill tree."));
+        return Err(ApiError::not_found());
     }
 
     tokio::task::spawn_blocking(move || {
         let directory = root.join(&id);
-        match directory.symlink_metadata() {
-            Ok(metadata) if metadata.is_dir() => {}
-            Ok(_) => return Err(error(StatusCode::NOT_FOUND, "Unknown skill tree.")),
+        let metadata = match directory.symlink_metadata() {
             Err(source) if source.kind() == io::ErrorKind::NotFound => {
-                return Err(error(StatusCode::NOT_FOUND, "Unknown skill tree."));
+                return Err(ApiError::not_found());
             }
-            Err(source) => {
-                return Err(error(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    format!("{}: {source}", directory.display()),
-                ));
-            }
+            result => result
+                .with_context(|| format!("inspect skill tree directory {}", directory.display()))
+                .map_err(ApiError::internal)?,
+        };
+        if !metadata.is_dir() {
+            return Err(ApiError::not_found());
         }
 
         load(&directory, &id)
+            .with_context(|| format!("load skill tree {id}"))
             .map(Json)
-            .map_err(|message| error(StatusCode::INTERNAL_SERVER_ERROR, message))
+            .map_err(tree_load_error)
     })
     .await
-    .map_err(|source| {
-        error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Could not read the skill tree: {source}"),
-        )
-    })?
+    .with_context(|| "join the skill tree reader task")
+    .map_err(ApiError::internal)?
 }
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn run() -> Result<(), Report> {
     let mut args = std::env::args().skip(1);
     let root = PathBuf::from(args.next().unwrap_or_else(|| "skill-trees".into()));
     let address: SocketAddr = args
         .next()
         .unwrap_or_else(|| "127.0.0.1:3000".into())
-        .parse()?;
+        .parse()
+        .with_context(|| "parse the API listen address")?;
     if args.next().is_some() {
-        return Err("Usage: skilltree-backend [definitions-root] [listen-address]".into());
+        return Err(Report::message(
+            "Usage: skilltree-backend [definitions-root] [listen-address]",
+        ));
     }
 
     let app = Router::new()
         .route("/api/skill-trees/{id}", get(get_tree))
+        .layer(middleware::from_fn(error_boundary))
         .with_state(Arc::new(root));
-    let listener = tokio::net::TcpListener::bind(address).await?;
-    println!(
-        "Skilltree API listening on http://{}",
-        listener.local_addr()?
-    );
-    axum::serve(listener, app).await?;
-    Ok(())
+    let listener = tokio::net::TcpListener::bind(address)
+        .await
+        .with_context(|| format!("bind the Skilltree API to {address}"))?;
+    let actual_address = listener
+        .local_addr()
+        .with_context(|| "read the bound API address")?;
+    println!("Skilltree API listening on http://{actual_address}");
+    axum::serve(listener, app)
+        .await
+        .with_context(|| "serve the Skilltree API")
+}
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    if let Err(report) = run().await {
+        eprintln!(
+            "The Skilltree service could not run.\n{}",
+            report.diagnostic()
+        );
+        return ExitCode::FAILURE;
+    }
+    ExitCode::SUCCESS
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::{http::StatusCode, response::IntoResponse};
     use std::path::Path as FsPath;
 
     fn definitions() -> State<Arc<PathBuf>> {
@@ -132,7 +147,8 @@ mod tests {
     async fn rejects_unknown_trees_and_non_slug_paths() {
         for id in ["missing", "../drawing", "drawing/.."] {
             let response = get_tree(definitions(), Path(id.into())).await;
-            assert!(matches!(response, Err((StatusCode::NOT_FOUND, _))));
+            let error = response.err().expect("invalid tree ID should fail");
+            assert_eq!(error.into_response().status(), StatusCode::NOT_FOUND);
         }
     }
 }

@@ -1,6 +1,6 @@
 # DR-002 Separate friendly Rust errors from diagnostic reports
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-11
 
 ## What is the decision?
@@ -13,6 +13,17 @@ An I/O error keeps its original error object and gains context such as
 “read the Drawing overview.” Preserve the report as it travels through
 `Result` and `?`. Capture the backtrace once, where the failure first becomes
 a diagnostic report, and retain it across async and blocking task boundaries.
+
+Provide a lazy `Result::with_context(|| ...)` extension that takes a closure
+returning a value convertible to `String`. The closure
+runs only on failure. If the error is already a report, add context to that
+report and preserve its backtrace. Otherwise wrap the original source and
+capture a backtrace at the point where context is added.
+
+```rust
+let markdown = fs::read_to_string(&path)
+    .with_context(|| format!("read the overview for tree {tree_id}"))?;
+```
 
 At the HTTP boundary, choose a status and an explicitly authored public
 message. A shared response adapter emits JSON with an `error` string and a
@@ -48,9 +59,9 @@ SQLite queries introduce different underlying failures.
 
 ## What is the context?
 
-The current Rust API returns an HTTP status and JSON containing an `error`
-string. Its Markdown loader flattens errors into strings, and some server
-responses include filesystem paths or dependency error text. The
+The original Rust API returned an HTTP status and JSON containing an `error`
+string. Its Markdown loader flattened errors into strings, and some server
+responses included filesystem paths or dependency error text. The
 [tree API spec](../specs/markdown-skill-tree.md) already calls for actionable
 filename and line diagnostics for malformed definitions. Preserve that
 capability with safe authoring messages as the error boundary is introduced.
@@ -68,8 +79,8 @@ adds future operations that can share the same reporting path.
   each produce the intended response. Check that the request ID matches the
   diagnostic log and that public responses omit internal paths and stack
   frames. Confirm that propagated failures retain their source chain.
-- Choose the concrete report and logging libraries during implementation.
-  Keep their types behind the service's reporting and HTTP boundaries.
+- Use a small report type built on Rust's standard error and backtrace types.
+  The service writes diagnostic entries to stderr.
 
 ## What alternatives were considered?
 

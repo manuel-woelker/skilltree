@@ -93,11 +93,15 @@ of strings, and `children` as an array of skills. The service reads and
 validates the files per request.
 
 An unknown tree returns HTTP 404. A malformed definition returns HTTP 500
-with a JSON `error` message containing the diagnostic. The UI requests
+with a readable JSON `error` message and a safe filename and line number
+where available. Unexpected failures return a generic message, and each
+error response includes a `requestId` for matching server diagnostics.
+The UI requests
 `/api/skill-trees/drawing`, shows a loading state while the request runs, and
 displays a diagnostic if it fails.
 
 See the [backend architecture decision](<../decisions/DR-001 Serve skill trees from Rust and project user events into SQLite.md>).
+See the [error-reporting decision](<../decisions/DR-002 Separate friendly Rust errors from diagnostic reports.md>).
 
 ## Open questions
 

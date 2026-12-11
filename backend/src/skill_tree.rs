@@ -1,10 +1,12 @@
 use std::{
     collections::{HashMap, HashSet},
-    fs,
+    fmt, fs,
     path::Path,
 };
 
 use serde::Serialize;
+
+use crate::report::{Report, WithContext};
 
 #[derive(Debug, Serialize)]
 pub struct SkillTree {
@@ -31,6 +33,27 @@ pub fn is_slug(value: &str) -> bool {
     })
 }
 
+/// A syntax or hierarchy error with an optional, safe authoring location.
+#[derive(Debug)]
+pub struct DefinitionDiagnostic {
+    detail: String,
+    location: Option<String>,
+}
+
+impl DefinitionDiagnostic {
+    pub fn location(&self) -> Option<&str> {
+        self.location.as_deref()
+    }
+}
+
+impl fmt::Display for DefinitionDiagnostic {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str(&self.detail)
+    }
+}
+
+impl std::error::Error for DefinitionDiagnostic {}
+
 struct Document<'a> {
     path: &'a Path,
     lines: Vec<&'a str>,
@@ -48,11 +71,24 @@ impl<'a> Document<'a> {
         }
     }
 
-    fn error(&self, index: usize, message: impl std::fmt::Display) -> String {
-        format!("{}:{}: {message}", self.path.display(), index + 1)
+    fn error(&self, index: usize, message: impl fmt::Display) -> Report {
+        let line = index + 1;
+        let location = self
+            .path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .filter(|name| {
+                name.bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+            })
+            .map(|name| format!("{name}:{line}"));
+        Report::from_source(DefinitionDiagnostic {
+            detail: format!("{}:{line}: {message}", self.path.display()),
+            location,
+        })
     }
 
-    fn front_matter_end(&self) -> Result<usize, String> {
+    fn front_matter_end(&self) -> Result<usize, Report> {
         if self.lines.first() == Some(&"---")
             && let Some(index) = self.lines.iter().skip(1).position(|line| *line == "---")
         {
@@ -71,7 +107,7 @@ impl<'a> Document<'a> {
             .filter(|(_, line)| !line.is_empty() && !line.trim_start().starts_with('#'))
     }
 
-    fn heading(&self, start: usize) -> Result<(usize, &'a str), String> {
+    fn heading(&self, start: usize) -> Result<(usize, &'a str), Report> {
         let (index, line) = self
             .lines
             .iter()
@@ -92,7 +128,7 @@ fn after_marker(line: &str, marker: char) -> Option<&str> {
     (rest.is_empty() || rest.starts_with([' ', '\t'])).then(|| rest.trim_start())
 }
 
-fn parse_skill(document: &Document<'_>) -> Result<(usize, Skill), String> {
+fn parse_skill(document: &Document<'_>) -> Result<(usize, Skill), Report> {
     let end = document.front_matter_end()?;
     let mut metadata = document.metadata(end);
     let (id_index, id_line) = metadata
@@ -153,7 +189,7 @@ fn place_skills<'a>(
     entries: impl Iterator<Item = (usize, &'a str)>,
     mut definitions: HashMap<String, Skill>,
     order: Vec<String>,
-) -> Result<Vec<Skill>, String> {
+) -> Result<Vec<Skill>, Report> {
     let mut roots = Vec::new();
     let mut path = Vec::new();
     let mut placed = HashSet::new();
@@ -194,20 +230,20 @@ fn place_skills<'a>(
     Ok(roots)
 }
 
-fn read_markdown(path: &Path) -> Result<String, String> {
+fn read_markdown(path: &Path) -> Result<String, Report> {
     let metadata = path
         .symlink_metadata()
-        .map_err(|error| format!("{}: {error}", path.display()))?;
+        .with_context(|| format!("inspect Markdown file {}", path.display()))?;
     if !metadata.is_file() {
-        return Err(format!(
+        return Err(Report::message(format!(
             "{}: Expected a regular Markdown file.",
             path.display()
-        ));
+        )));
     }
-    fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))
+    fs::read_to_string(path).with_context(|| format!("read Markdown file {}", path.display()))
 }
 
-pub fn load(directory: &Path, id: &str) -> Result<SkillTree, String> {
+pub fn load(directory: &Path, id: &str) -> Result<SkillTree, Report> {
     let overview_path = directory.join(format!("{id}.skill-tree.md"));
     let markdown = read_markdown(&overview_path)?;
     let overview = Document::new(&overview_path, &markdown);
@@ -236,20 +272,21 @@ pub fn load(directory: &Path, id: &str) -> Result<SkillTree, String> {
         return Err(overview.error(heading, "Add a description below the tree title."));
     }
 
-    let listing =
-        fs::read_dir(directory).map_err(|error| format!("{}: {error}", directory.display()))?;
+    let listing = fs::read_dir(directory)
+        .with_context(|| format!("list skill files in {}", directory.display()))?;
     let mut files = Vec::new();
     for entry in listing {
-        let entry = entry.map_err(|error| format!("{}: {error}", directory.display()))?;
+        let entry =
+            entry.with_context(|| format!("read a directory entry in {}", directory.display()))?;
         if entry.file_name().to_string_lossy().ends_with(".skill.md") {
             files.push(entry.path());
         }
     }
     files.sort();
     if files.is_empty() {
-        return Err(format!(
-            "{}: The tree must contain at least one .skill.md file.",
-            overview_path.display()
+        return Err(overview.error(
+            heading,
+            "The tree must contain at least one .skill.md file.",
         ));
     }
 
@@ -312,13 +349,14 @@ mod tests {
             let overview = Document::new(Path::new("example.skill-tree.md"), markdown);
             let end = overview.front_matter_end().unwrap();
             let skill = fixture("sample.skill.md", "---\nid: sample\n---\n# Sample");
-            let error = place_skills(
+            let report = place_skills(
                 &overview,
                 overview.metadata(end).skip(1),
                 HashMap::from([(skill.id.clone(), skill)]),
                 vec!["sample".into()],
             )
             .unwrap_err();
+            let error = report.to_string();
             assert!(error.starts_with(&format!("example.skill-tree.md:{line}:")));
             assert!(error.contains(expected), "{error}");
         }

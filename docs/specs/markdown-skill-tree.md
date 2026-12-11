@@ -59,6 +59,8 @@ Learn to show depth using a horizon line and a vanishing point.
 - The overview title and description appear above the skill hierarchy.
 - The tree is in the left pane and skill details are in the right pane. On
   narrow screens, the panes stack with the tree first.
+- A full-width header above both panes shows the selected skill's name.
+  Before selection it shows the app name.
 - The skill name appears above a circle containing its level. Skills start at
   level 1. Visible branches connect the tree title to top-level skills and
   each parent skill to its children. File ordering does not affect parent links.

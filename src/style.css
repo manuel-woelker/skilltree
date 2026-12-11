@@ -26,9 +26,23 @@ main {
 .skill-workspace {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto 1fr;
   min-block-size: 100dvh;
   max-inline-size: none;
   padding: 0;
+}
+
+.workspace-header {
+  grid-column: 1 / -1;
+  padding: 1rem clamp(1.25rem, 4vw, 3rem);
+  border-block-end: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.workspace-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
 }
 
 .tree-viewport {
@@ -58,7 +72,7 @@ main {
   padding: 1rem 1.25rem;
 }
 
-.tree-root h1 {
+.tree-root h2 {
   margin: 0;
   color: var(--accent);
   font-size: 1.75rem;
@@ -182,13 +196,18 @@ main {
   overflow-wrap: anywhere;
 }
 
-.details-pane h2,
-.details-prompt {
+.details-prompt,
+.details-pane .skill-description {
   margin-block-start: 0;
 }
 
-.details-pane h3 {
+.details-pane h2 {
   margin-block: 1.5rem 0.5rem;
+  font-size: 1.125rem;
+}
+
+.details-pane h2:first-child {
+  margin-block-start: 0;
 }
 
 .details-pane ul {
@@ -204,7 +223,7 @@ main {
 @media (max-width: 44rem) {
   .skill-workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
   }
 
   .details-pane {

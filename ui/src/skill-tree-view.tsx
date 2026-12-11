@@ -62,9 +62,7 @@ export function SkillTreeView(props: {
   controls: () => JSX.Element;
 }) {
   const [selected, setSelected] = createSignal<Skill>();
-  const [expanded, setExpanded] = createStore<Record<string, boolean>>(
-    Object.fromEntries(props.tree.skills.map((skill) => [skill.id, true])),
-  );
+  const [collapsed, setCollapsed] = createStore<Record<string, boolean>>({});
   let detailsPane: HTMLElement | undefined;
 
   function selectSkill(skill: Skill) {
@@ -104,8 +102,8 @@ export function SkillTreeView(props: {
           selected={selected()}
           onSelect={selectSkill}
           levelFor={(id) => bySkill().get(id)?.level}
-          isExpanded={(id) => expanded[id] === true}
-          onToggle={(id) => setExpanded(id, expanded[id] !== true)}
+          isExpanded={(id) => collapsed[id] !== true}
+          onToggle={(id) => setCollapsed(id, collapsed[id] !== true)}
         />
       </nav>
       <aside ref={detailsPane} class="details-pane" id="skill-details" aria-label="Skill details" aria-live="polite">

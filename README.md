@@ -7,7 +7,7 @@ the skill tree and its exercises in Markdown.
 
 The starter app renders the bundled [Drawing tree](skill-trees/drawing/drawing.skill-tree.md).
 Edit its overview and individual skill files in `skill-trees/drawing/`.
-See the [Markdown format](docs/specs/markdown-skill-tree.md) for YAML parent links.
+See the [Markdown format](docs/specs/markdown-skill-tree.md) for the YAML hierarchy.
 
 ## How will progression work?
 

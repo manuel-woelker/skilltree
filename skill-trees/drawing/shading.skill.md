@@ -1,6 +1,5 @@
 ---
 id: shading
-parent: fundamentals
 ---
 
 # Shading

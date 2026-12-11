@@ -21,7 +21,6 @@ interface SkillDefinition {
   skill: Skill;
   path: string;
   idLine: number;
-  parent?: { id: string; line: number };
 }
 
 function readLines(file: MarkdownFile): string[] {
@@ -40,25 +39,34 @@ function readHeading(file: MarkdownFile, lines: string[], start: number) {
   return { title: heading[1], index };
 }
 
-function parseSkill(file: MarkdownFile): SkillDefinition {
-  const lines = readLines(file);
+function frontMatterEnd(file: MarkdownFile, lines: string[]): number {
   const end = lines.indexOf("---", 1);
   if (lines[0] !== "---" || end === -1) {
     throw new Error(`${file.path}:1: Expected YAML front matter between --- lines.`);
   }
+  return end;
+}
 
-  const metadata = new Map<string, { id: string; line: number }>();
-  for (let index = 1; index < end; index++) {
-    const line = lines[index];
-    if (!line || line.trimStart().startsWith("#")) continue;
+function metadataEntries(lines: string[], end: number) {
+  return lines
+    .slice(1, end)
+    .map((text, index) => ({ text, line: index + 2 }))
+    .filter(({ text }) => text && !text.trimStart().startsWith("#"));
+}
 
-    const entry = /^(id|parent):[ \t]+([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(line);
-    if (!entry || metadata.has(entry[1])) {
-      throw new Error(`${file.path}:${index + 1}: Expected a unique id or parent key with a lowercase slug.`);
+function parseSkill(file: MarkdownFile): SkillDefinition {
+  const lines = readLines(file);
+  const end = frontMatterEnd(file, lines);
+  let id: string | undefined;
+  let idLine = 1;
+  for (const { text, line } of metadataEntries(lines, end)) {
+    const entry = /^id: +([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(text);
+    if (!entry || id) {
+      throw new Error(`${file.path}:${line}: Expected a single id key with a lowercase slug.`);
     }
-    metadata.set(entry[1], { id: entry[2], line: index + 1 });
+    id = entry[1];
+    idLine = line;
   }
-  const id = metadata.get("id");
   if (!id) {
     throw new Error(`${file.path}:1: Skill front matter requires an id.`);
   }
@@ -80,17 +88,60 @@ function parseSkill(file: MarkdownFile): SkillDefinition {
   }
 
   return {
-    skill: { id: id.id, name: heading.title, description, exercises, children: [] },
+    skill: { id, name: heading.title, description, exercises, children: [] },
     path: file.path,
-    idLine: id.line,
-    parent: metadata.get("parent"),
+    idLine,
   };
+}
+
+function placeSkills(
+  overview: MarkdownFile,
+  entries: ReturnType<typeof metadataEntries>,
+  definitions: Map<string, Skill>,
+) {
+  const roots: Skill[] = [];
+  const levels: Skill[][] = [roots];
+  const placed = new Set<string>();
+
+  for (const { text, line } of entries) {
+    const entry = /^( +)([a-z0-9]+(?:-[a-z0-9]+)*):$/.exec(text);
+    const depth = entry ? entry[1].length / 2 : 0;
+    if (!entry || !Number.isInteger(depth) || depth > levels.length) {
+      throw new Error(
+        `${overview.path}:${line}: Expected a skill ID followed by a colon, indented two spaces per level.`,
+      );
+    }
+
+    const id = entry[2];
+    const skill = definitions.get(id);
+    if (!skill) {
+      throw new Error(`${overview.path}:${line}: Unknown skill ID "${id}".`);
+    }
+    if (placed.has(id)) {
+      throw new Error(`${overview.path}:${line}: Skill ID "${id}" appears more than once in the hierarchy.`);
+    }
+
+    placed.add(id);
+    levels[depth - 1].push(skill);
+    levels.length = depth;
+    levels.push(skill.children);
+  }
+
+  for (const skill of definitions.values()) {
+    if (!placed.has(skill.id)) roots.push(skill);
+  }
+  return roots;
 }
 
 /** Assemble a tree from its overview and the skill files in the same folder. */
 export function parseSkillTree(overview: MarkdownFile, files: MarkdownFile[]): SkillTree {
   const lines = readLines(overview);
-  const heading = readHeading(overview, lines, 0);
+  const end = lines[0] === "---" ? frontMatterEnd(overview, lines) : -1;
+  const [hierarchy, ...entries] = end === -1 ? [] : metadataEntries(lines, end);
+  if (end !== -1 && hierarchy?.text !== "skills:") {
+    throw new Error(`${overview.path}:${hierarchy?.line ?? 2}: Expected a skills mapping.`);
+  }
+  const heading = readHeading(overview, lines, end + 1);
   const description = lines
     .slice(heading.index + 1)
     .map((line) => line.trim())
@@ -103,41 +154,16 @@ export function parseSkillTree(overview: MarkdownFile, files: MarkdownFile[]): S
     throw new Error(`${overview.path}: The tree must contain at least one .skill.md file.`);
   }
 
-  const definitions = new Map<string, SkillDefinition>();
+  const definitions = new Map<string, Skill>();
   for (const file of [...files].sort((a, b) => a.path.localeCompare(b.path, "en"))) {
     const definition = parseSkill(file);
     const { skill, path, idLine } = definition;
     if (definitions.has(skill.id)) {
       throw new Error(`${path}:${idLine}: Duplicate skill ID "${skill.id}".`);
     }
-    definitions.set(skill.id, definition);
+    definitions.set(skill.id, skill);
   }
 
-  const skills: Skill[] = [];
-  for (const { skill, path, parent } of definitions.values()) {
-    if (!parent) {
-      skills.push(skill);
-      continue;
-    }
-    const parentSkill = definitions.get(parent.id)?.skill;
-    if (!parentSkill) {
-      throw new Error(`${path}:${parent.line}: Unknown parent skill "${parent.id}".`);
-    }
-    parentSkill.children.push(skill);
-  }
-
-  // Each skill has at most one parent, so a cycle makes its branch unreachable from the roots.
-  const reachable = new Set<string>();
-  const pending = [...skills];
-  for (let skill = pending.pop(); skill; skill = pending.pop()) {
-    reachable.add(skill.id);
-    for (const child of skill.children) pending.push(child);
-  }
-  for (const { skill, path, parent } of definitions.values()) {
-    if (parent && !reachable.has(skill.id)) {
-      throw new Error(`${path}:${parent.line}: Parent chain for "${skill.id}" leads to a cycle.`);
-    }
-  }
-
+  const skills = placeSkills(overview, entries, definitions);
   return { title: heading.title, description, skills };
 }

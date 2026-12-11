@@ -16,25 +16,38 @@ Edit its files to change the tree shown by the app.
 
 ## How do I write the overview?
 
-Start with a single `#` title followed by a plain-text description. The app
-uses the title in the top header and the description in the initial details pane.
+Use optional YAML front matter to define the hierarchy. Follow it with a
+single `#` title and a plain-text description. The app uses the title in the
+top header and the description in the initial details pane.
 
 ```markdown
+---
+skills:
+  fundamentals:
+    perspective:
+    shading:
+---
+
 # Drawing
 
 Build drawing skills through short, repeatable exercises.
 ```
 
+Under `skills:`, write each skill ID as a mapping key followed by a colon.
+Indent two spaces per level. Children are nested under their parent's ID.
+Each ID can appear once and must match a skill file in the same folder.
+Explicit entries display in their written order. Skills omitted from the
+hierarchy appear after the explicit roots in filename order. With no front
+matter, every skill is a top-level skill.
+
 ## How do I write a skill?
 
-Start with YAML front matter between `---` lines. Use a unique `id` and an
-optional `parent` containing another skill's ID in the same folder. Omitting
-`parent` makes the skill top-level.
+Start with YAML front matter between `---` lines and give the skill a unique
+`id`. Set its position in the overview file.
 
 ```markdown
 ---
 id: perspective
-parent: fundamentals
 ---
 
 # Perspective
@@ -44,15 +57,15 @@ Learn to show depth using a horizon line and a vanishing point.
 - Sketch a room in one-point perspective
 ```
 
-- Front matter supports `id` and `parent` as unquoted lowercase slugs, such as
+- Skill front matter supports an `id` as an unquoted lowercase slug, such as
   `one-point-perspective`. Use lowercase letters, digits, and single hyphens
-  between segments. Each key appears at most once.
+  between segments.
 - Keep an ID stable when renaming a skill file or changing its title.
 - After the front matter, add a single `#` skill title, a plain-text
   description, and zero or more single-line `- ` exercise bullets.
   Existing skills without a description can still be displayed.
-- The tree must contain at least one skill. Siblings display in filename order,
-  and exercises display in the order written in their skill file.
+- The tree must contain at least one skill. Exercises display in the order
+  written in their skill file.
 
 ## Acceptance scenarios
 
@@ -62,13 +75,14 @@ Learn to show depth using a horizon line and a vanishing point.
   The details pane shows the tree description before selection.
 - The skill name appears above a circle containing its level. Skills start at
   level 1. Visible branches connect each parent skill to its children.
-  File ordering does not affect parent links.
+  Nesting in the overview determines parent links. A skill omitted from the
+  overview hierarchy appears at the top level.
 - Clicking a skill or activating it with the keyboard shows its name,
   description, and exercises in the details pane, replacing its prior content.
 - Selecting a skill with no exercises shows an empty state in the panel.
-- Unknown parent IDs, duplicate skill IDs, and parent cycles produce a
-  diagnostic in place of the tree. Errors tied to a source line include the
-  filename and line number.
+- Unknown or repeated hierarchy entries, duplicate skill IDs, and malformed
+  indentation produce a diagnostic in place of the tree. Errors tied to a
+  source line include the filename and line number.
 
 ## Open questions
 

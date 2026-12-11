@@ -1,6 +1,5 @@
 ---
 id: perspective
-parent: fundamentals
 ---
 
 # Perspective

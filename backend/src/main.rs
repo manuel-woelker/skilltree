@@ -94,7 +94,7 @@ async fn run() -> Result<(), Report> {
 async fn main() -> ExitCode {
     if let Err(report) = run().await {
         eprintln!(
-            "The Skilltree service could not run.\n{}",
+            "ERROR The Skilltree service could not run.\n{}",
             report.diagnostic()
         );
         return ExitCode::FAILURE;

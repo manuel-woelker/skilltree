@@ -101,17 +101,19 @@ pub async fn error_boundary(request: Request, next: Next) -> Response {
 
     let error = response.extensions_mut().remove::<Arc<ApiError>>();
     let route = route.as_ref().map_or("<unmatched>", MatchedPath::as_str);
-    if let Some(report) = error.as_ref().and_then(|error| error.report.as_ref()) {
-        eprintln!(
-            "request_id={id} method={method} route={route} status={}\n{}",
-            status.as_u16(),
-            report.diagnostic()
-        );
+    let level = if status.is_server_error() {
+        "ERROR"
     } else {
-        eprintln!(
-            "request_id={id} method={method} route={route} status={}",
-            status.as_u16()
-        );
+        "WARN"
+    };
+    let summary = format!(
+        "{level} request_id={id} method={method} route={route} status={}",
+        status.as_u16()
+    );
+    if let Some(report) = error.as_ref().and_then(|error| error.report.as_ref()) {
+        eprintln!("{summary}\n{}", report.diagnostic());
+    } else {
+        eprintln!("{summary}");
     }
 
     let message = error

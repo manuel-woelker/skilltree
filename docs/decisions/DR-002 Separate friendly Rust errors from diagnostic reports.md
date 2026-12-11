@@ -42,6 +42,8 @@ can then change independently of control flow.
 
 Write one diagnostic log entry at the request boundary with the request ID,
 HTTP method, route template, and status. Reuse that ID in the response.
+Mark server failures as `ERROR` and routine 4xx responses as `WARN`. Start
+each report with `Error:` and indent each successive cause beneath it.
 Internal paths, raw inputs, credentials, and stack frames stay out of public
 responses. Keep credentials and sensitive user content out of logs as well.
 Include a sanitized file reference only where it helps the reader correct

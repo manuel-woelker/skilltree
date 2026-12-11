@@ -33,14 +33,14 @@ impl Report {
     pub fn diagnostic(&self) -> String {
         use fmt::Write as _;
 
-        let mut output = format!("{self}\n");
-        let mut source = self.source();
-        if self.context.is_empty() {
-            source = source.and_then(Error::source);
-        }
-        while let Some(cause) = source {
-            let _ = writeln!(output, "Caused by: {cause}");
-            source = cause.source();
+        let context = self.context.iter().rev().cloned();
+        let sources = std::iter::successors(self.source(), |&source| source.source())
+            .map(ToString::to_string);
+        let mut messages = context.chain(sources);
+        let mut output = format!("Error: {}\n", messages.next().unwrap_or_default());
+        for (depth, cause) in messages.enumerate() {
+            let indent = "  ".repeat(depth + 1);
+            let _ = writeln!(output, "{indent}Caused by: {cause}");
         }
         let _ = write!(output, "Backtrace:\n{}", self.backtrace);
         output
@@ -114,11 +114,8 @@ mod tests {
             .downcast_ref::<io::Error>()
             .unwrap();
         assert_eq!(cause.kind(), io::ErrorKind::NotFound);
-        assert!(
-            report
-                .diagnostic()
-                .to_string()
-                .contains("Caused by: missing")
-        );
+        assert!(report.diagnostic().starts_with(
+            "Error: load Drawing\n  Caused by: read the file\n    Caused by: missing\nBacktrace:\n"
+        ));
     }
 }

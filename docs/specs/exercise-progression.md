@@ -32,4 +32,5 @@ skill levels.
 
 - How much XP does a completion award, and where is that amount defined?
 - How are XP thresholds calculated?
-- Where is progress stored, and how does it carry over across sessions?
+- How should the UI handle progress reads while the SQLite read model catches
+  up with recorded events? See the proposed [backend architecture decision](<../decisions/DR-001 Serve skill trees from Rust and project user events into SQLite.md>).

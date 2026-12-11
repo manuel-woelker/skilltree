@@ -10,6 +10,7 @@ identifier; never renumber or reuse an identifier.
 | Record | Decision | Status |
 | --- | --- | --- |
 | [DR-000](<DR-000 Record decisions in the repository.md>) | Record decisions in the repository | Accepted |
+| [DR-001](<DR-001 Serve skill trees from Rust and project user events into SQLite.md>) | Serve skill trees from Rust and project user events into SQLite | Proposed |
 
 # When should I create or consult a record?
 
@@ -18,6 +19,10 @@ conventions, or product behavior. Add a record when a significant choice needs
 durable rationale, especially when reversing it would be costly. Routine edits
 and individual bug fixes do not automatically need one.
 
+Use **Proposed**, **Accepted**, **Rejected**, or **Superseded** and date the
+record when its status changes. Review proposals alongside the work. Mark a
+decision Accepted once the choice is agreed, and link related specs and plans
+so readers can distinguish intended architecture from implemented behavior.
 
 # How should past decisions be documented?
 

@@ -84,6 +84,11 @@ Learn to show depth using a horizon line and a vanishing point.
   indentation produce a diagnostic in place of the tree. Errors tied to a
   source line include the filename and line number.
 
+## Related architecture
+
+The proposed [backend architecture decision](<../decisions/DR-001 Serve skill trees from Rust and project user events into SQLite.md>)
+would serve these Markdown definitions as JSON.
+
 ## Open questions
 
 - How are exercises identified across edits to their skill file?

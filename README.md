@@ -17,8 +17,8 @@ See the [Markdown format](docs/specs/markdown-skill-tree.md) for the YAML hierar
 
 ## How do I run it?
 
-The starter frontend uses TypeScript, SolidJS, and Vite. Its entry point is
-`src/main.tsx`.
+The starter frontend uses TypeScript, SolidJS, and Vite. It lives in
+`ui/`, with its entry point at `ui/src/main.tsx`.
 
 From the repository root on x86-64 Linux, run:
 
@@ -39,11 +39,11 @@ Tool-tool provisions Node, pnpm, and Nao using the versions and checksums in
 ```
 
 `check` installs dependencies from the lockfile, type-checks and builds into
-`dist/`, runs the parser tests, and checks lint and formatting with Biome. GitHub Actions runs the same
-task. Use `./t pnpm run format` to apply formatting or
-`./t pnpm run preview` to preview a finished build locally.
+`ui/dist/`, runs the parser tests, and checks lint and formatting with Biome.
+GitHub Actions runs the same task. Use `./t pnpm --dir ui run format` to apply formatting or
+`./t pnpm --dir ui run preview` to preview a finished build locally.
 
-Use `./t pnpm add <package>` to add a dependency and commit the updated lockfile.
+Use `./t pnpm --dir ui add <package>` to add a dependency and commit the updated lockfile.
 
 ## How do I contribute a behavior change?
 

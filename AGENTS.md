@@ -1,6 +1,7 @@
 # Repository guidance
 
-Skilltree is a single SolidJS frontend under `src/`. Keep repository
+The SolidJS frontend lives in `ui/` and the Markdown definitions live in
+`skill-trees/`. Keep repository
 documentation in English and prefer clear module boundaries as the app grows.
 
 Run repository tasks from the root with `./n` and use `./t pnpm` for direct

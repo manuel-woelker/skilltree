@@ -5,27 +5,27 @@ recipe "default" {
 
   task "dev" description="Start the Vite development server" direct-output=#true {
     depends-on "pnpm-install"
-    run shell="exec ./t pnpm run dev"
+    run shell="exec ./t pnpm --dir ui run dev"
   }
 
   task "build" description="Type-check and build the frontend" {
     depends-on "pnpm-install"
-    run shell="./t pnpm run build"
+    run shell="./t pnpm --dir ui run build"
   }
 
   task "test" description="Test the skill tree parser" {
     depends-on "pnpm-install"
-    run shell="./t pnpm run test"
+    run shell="./t pnpm --dir ui run test"
   }
 
-  task "lint" description="Lint the repository" {
+  task "lint" description="Lint the frontend" {
     depends-on "pnpm-install"
-    run shell="./t pnpm run lint"
+    run shell="./t pnpm --dir ui run lint"
   }
 
   task "format-check" description="Check formatting" {
     depends-on "pnpm-install"
-    run shell="./t pnpm run format:check"
+    run shell="./t pnpm --dir ui run format:check"
   }
 
   task "check" description="Run repository checks" {

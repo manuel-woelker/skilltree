@@ -1,1 +1,4 @@
+packages:
+  - ui
+
 storeDir: .cache/pnpm

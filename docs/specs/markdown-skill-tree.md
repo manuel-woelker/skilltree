@@ -17,7 +17,7 @@ Edit its files to change the tree shown by the app.
 ## How do I write the overview?
 
 Start with a single `#` title followed by a plain-text description. The app
-shows both above the skill hierarchy.
+uses the title in the top header and the description in the initial details pane.
 
 ```markdown
 # Drawing
@@ -56,17 +56,15 @@ Learn to show depth using a horizon line and a vanishing point.
 
 ## Acceptance scenarios
 
-- The overview title and description appear above the skill hierarchy.
 - The tree is in the left pane and skill details are in the right pane. On
   narrow screens, the panes stack with the tree first.
-- A full-width header above both panes shows the selected skill's name.
-  Before selection it shows the app name.
+- The full-width header shows the tree title before and after skill selection.
+  The details pane shows the tree description before selection.
 - The skill name appears above a circle containing its level. Skills start at
-  level 1. Visible branches connect the tree title to top-level skills and
-  each parent skill to its children. File ordering does not affect parent links.
-- Skill descriptions and exercises appear only in the details pane after
-  selection. Clicking a skill or activating it with the keyboard shows its
-  details, replacing those of the previous selection.
+  level 1. Visible branches connect each parent skill to its children.
+  File ordering does not affect parent links.
+- Clicking a skill or activating it with the keyboard shows its name,
+  description, and exercises in the details pane, replacing its prior content.
 - Selecting a skill with no exercises shows an empty state in the panel.
 - Unknown parent IDs, duplicate skill IDs, and parent cycles produce a
   diagnostic in place of the tree. Errors tied to a source line include the

@@ -49,28 +49,22 @@ export function SkillTreeView(props: { overview: MarkdownFile; skills: MarkdownF
   return (
     <main class="skill-workspace">
       <header class="workspace-header">
-        <h1>{selected()?.name ?? "Skilltree"}</h1>
+        <h1>{tree.title}</h1>
       </header>
       <div class="tree-viewport">
         <div class="tree">
-          <header class="tree-root">
-            <h2>{tree.title}</h2>
-            <p>{tree.description}</p>
-          </header>
           <SkillBranches skills={tree.skills} selected={selected()} onSelect={setSelected} />
         </div>
       </div>
       <aside class="details-pane" id="skill-details" aria-label="Skill details" aria-live="polite">
-        <Show
-          when={selected()}
-          fallback={<p class="details-prompt">Select a skill to see its details and exercises.</p>}
-        >
+        <Show when={selected()} fallback={<p class="details-description">{tree.description}</p>}>
           {(skill) => (
             <>
+              <h2>{skill().name}</h2>
               <Show when={skill().description}>
-                <p class="skill-description">{skill().description}</p>
+                <p class="details-description">{skill().description}</p>
               </Show>
-              <h2>Exercises</h2>
+              <h3>Exercises</h3>
               <Show when={skill().exercises.length} fallback={<p>This skill has no exercises yet.</p>}>
                 <ul>
                   <For each={skill().exercises}>{(exercise) => <li>{exercise}</li>}</For>

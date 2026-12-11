@@ -15,7 +15,7 @@ See the [Markdown format](docs/specs/markdown-skill-tree.md) for the YAML hierar
 Select a skill to see exercise instructions. Use **Start exercise**, then
 **Complete attempt**, or use **Complete without starting** to record a
 standalone completion. The local service appends timestamped events to
-`data/events.jsonl`. See [exercise actions](docs/specs/exercise-actions.md) for
+`data/universes/main/events.jsonl` by default. See [exercise actions](docs/specs/exercise-actions.md) for
 the API and log format.
 
 ## How does progression work?
@@ -24,7 +24,8 @@ Each completion earns 10 XP for its skill. Skills start at level 1 and gain a
 level every 100 XP. The tree shows each skill's level, and the details show its
 total XP and how much it needs to reach the next level.
 
-The service builds the SQLite read model at `data/events.jsonl.progress.sqlite3`.
+The service builds the SQLite read model at
+`data/universes/main/events.jsonl.progress.sqlite3`.
 To rebuild it, stop the backend, remove that SQLite file, and restart with the
 JSONL log in place. See [exercise progression](docs/specs/exercise-progression.md)
 for the rules and API.
@@ -48,11 +49,15 @@ and uses Bash, curl, and sha256sum to bootstrap the pinned tool-tool binary.
 Tool-tool provisions Rust, Node, pnpm, and Nao using the versions and checksums in
 `.tool-tool/`.
 
-To use a different event log with a standalone backend, pass the definitions
-folder, listen address, and event file as arguments:
+Use the **Universe** dropdown to switch between isolated practice histories and
+**New universe** to create an empty one. The demo is reseeded at service
+startup. The selected universe is part of the page URL. See
+[named universes](docs/specs/universes.md) for storage and the test API.
+
+To use a different data root with a standalone backend:
 
 ```sh
-./t cargo run --locked --manifest-path backend/Cargo.toml -- skill-trees 127.0.0.1:3000 data/events.jsonl
+./t cargo run --locked --manifest-path backend/Cargo.toml -- skill-trees 127.0.0.1:3000 data
 ```
 
 ## How do I check or build a change?

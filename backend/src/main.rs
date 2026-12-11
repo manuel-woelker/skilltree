@@ -4,6 +4,7 @@ mod http_error;
 mod progress;
 mod report;
 mod skill_tree;
+mod universes;
 
 use std::{
     error::Error,
@@ -11,21 +12,22 @@ use std::{
     net::SocketAddr,
     path::{Path as FsPath, PathBuf},
     process::ExitCode,
-    sync::{Arc, Mutex},
+    sync::Arc,
 };
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderName, header::CACHE_CONTROL},
     middleware,
     routing::{get, post},
 };
-use events::{EventLog, LOCAL_USER};
+use events::LOCAL_USER;
 use http_error::{ApiError, error_boundary};
-use progress::{ProgressStore, TreeProgress};
+use progress::TreeProgress;
 use report::{Report, WithContext};
 use skill_tree::{DefinitionDiagnostic, SkillTree, is_slug, load};
+use universes::{UniverseQuery, Universes};
 
 fn tree_load_error(report: Report) -> ApiError {
     let diagnostic = report
@@ -43,8 +45,7 @@ fn tree_load_error(report: Report) -> ApiError {
 
 struct AppState {
     root: PathBuf,
-    events: Mutex<EventLog>,
-    progress: Mutex<ProgressStore>,
+    universes: Universes,
 }
 
 fn load_tree(root: &FsPath, id: &str) -> Result<SkillTree, ApiError> {
@@ -72,16 +73,21 @@ fn load_tree(root: &FsPath, id: &str) -> Result<SkillTree, ApiError> {
 async fn get_tree(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
+    Query(universe): Query<UniverseQuery>,
 ) -> Result<Json<SkillTree>, ApiError> {
-    tokio::task::spawn_blocking(move || load_tree(&state.root, &id).map(Json))
-        .await
-        .with_context(|| "join the skill tree reader task")
-        .map_err(ApiError::internal)?
+    tokio::task::spawn_blocking(move || {
+        state.universes.resolve(&universe)?;
+        load_tree(&state.root, &id).map(Json)
+    })
+    .await
+    .with_context(|| "join the skill tree reader task")
+    .map_err(ApiError::internal)?
 }
 
 async fn get_progress(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
+    Query(universe): Query<UniverseQuery>,
 ) -> Result<([(HeaderName, &'static str); 1], Json<TreeProgress>), ApiError> {
     fn read_error(report: Report) -> ApiError {
         ApiError::internal_with_message(
@@ -91,12 +97,13 @@ async fn get_progress(
     }
 
     tokio::task::spawn_blocking(move || {
+        let store = state.universes.resolve(&universe)?;
         let tree = load_tree(&state.root, &id)?;
-        let events = state
+        let events = store
             .events
             .lock()
             .map_err(|_| read_error(Report::message("The event log lock was poisoned.")))?;
-        let mut progress = state
+        let mut progress = store
             .progress
             .lock()
             .map_err(|_| read_error(Report::message("The progress database lock was poisoned.")))?;
@@ -119,20 +126,29 @@ async fn run() -> Result<(), Report> {
         .unwrap_or_else(|| "127.0.0.1:3000".into())
         .parse()
         .with_context(|| "parse the API listen address")?;
-    let event_path = PathBuf::from(args.next().unwrap_or_else(|| "data/events.jsonl".into()));
+    let data_arg = PathBuf::from(args.next().unwrap_or_else(|| "data".into()));
+    let (data, legacy) =
+        if data_arg.is_file() || data_arg.extension().is_some_and(|ext| ext == "jsonl") {
+            (data_arg.with_added_extension("data"), data_arg)
+        } else {
+            let legacy = data_arg.join("events.jsonl");
+            (data_arg, legacy)
+        };
     if args.next().is_some() {
         return Err(Report::message(
-            "Usage: skilltree-backend [definitions-root] [listen-address] [event-log]",
+            "Usage: skilltree-backend [definitions-root] [listen-address] [data-root]",
         ));
     }
 
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .with_context(|| format!("bind the Skilltree API to {address}"))?;
-    let events = EventLog::open(&event_path)?;
-    let mut progress = ProgressStore::open(&event_path.with_added_extension("progress.sqlite3"))?;
-    progress.catch_up(events.history())?;
+    let universes = Universes::open(&data, &legacy, &root)?;
     let app = Router::new()
+        .route(
+            "/api/universes",
+            get(universes::list).post(universes::create),
+        )
         .route("/api/skill-trees/{id}", get(get_tree))
         .route("/api/skill-trees/{id}/progress", get(get_progress))
         .route(
@@ -144,11 +160,7 @@ async fn run() -> Result<(), Report> {
             post(exercise_api::complete),
         )
         .layer(middleware::from_fn(error_boundary))
-        .with_state(Arc::new(AppState {
-            root,
-            events: Mutex::new(events),
-            progress: Mutex::new(progress),
-        }));
+        .with_state(Arc::new(AppState { root, universes }));
     let actual_address = listener
         .local_addr()
         .with_context(|| "read the bound API address")?;

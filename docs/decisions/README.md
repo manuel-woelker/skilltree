@@ -12,6 +12,7 @@ identifier; never renumber or reuse an identifier.
 | [DR-000](<DR-000 Record decisions in the repository.md>) | Record decisions in the repository | Accepted |
 | [DR-001](<DR-001 Serve skill trees from Rust and project user events into SQLite.md>) | Serve skill trees from Rust and project user events into SQLite | Proposed |
 | [DR-002](<DR-002 Separate friendly Rust errors from diagnostic reports.md>) | Separate friendly Rust errors from diagnostic reports | Accepted |
+| [DR-003](<DR-003 Isolate activity in named universes.md>) | Isolate activity in named universes | Accepted |
 
 # When should I create or consult a record?
 

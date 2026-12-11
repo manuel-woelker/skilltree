@@ -1,3 +1,5 @@
+import { universeUrl } from "./universe.tsx";
+
 export interface SkillProgress {
   skillId: string;
   xp: number;
@@ -19,9 +21,12 @@ export interface TreeProgress {
   exercises: ExerciseProgress[];
 }
 
-export async function fetchProgress(treeId: string): Promise<{ data: TreeProgress } | { error: string }> {
+export async function fetchProgress(
+  treeId: string,
+  universe: string,
+): Promise<{ data: TreeProgress } | { error: string }> {
   try {
-    const response = await fetch(`/api/skill-trees/${treeId}/progress`);
+    const response = await fetch(universeUrl(`/api/skill-trees/${treeId}/progress`, universe));
     if (response.ok) return { data: await response.json() };
 
     const body = await response.json().catch(() => undefined);

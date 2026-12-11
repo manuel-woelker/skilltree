@@ -18,8 +18,8 @@
 
 The local service records actions for one local user. Append versioned JSONL
 events with a server-generated UTC timestamp, the event ID, action type, user
-ID, and the tree, skill, exercise, and attempt IDs. Use one configured event
-file, `data/events.jsonl` by default. Write one JSON object per line and sync
+ID, and the tree, skill, exercise, and attempt IDs. Use one event file per [universe](universes.md),
+`data/universes/main/events.jsonl` by default. Write one JSON object per line and sync
 the appended record before reporting success. The service holds an exclusive
 file lock and serializes writes. It rebuilds its retry and attempt indexes
 from the log on startup.

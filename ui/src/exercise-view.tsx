@@ -2,6 +2,7 @@ import { Show } from "solid-js";
 import { createStore } from "solid-js/store";
 import type { ExerciseProgress } from "./skill-progress.ts";
 import type { Exercise } from "./skill-tree.ts";
+import { universeUrl } from "./universe.tsx";
 
 type Action = "start" | "complete";
 
@@ -19,7 +20,7 @@ interface ExerciseState {
   error?: string;
 }
 
-export function createExerciseActions(treeId: string, onCompletion: () => void) {
+export function createExerciseActions(treeId: string, universe: string, onCompletion: () => void) {
   const [states, setStates] = createStore<Record<string, ExerciseState>>({});
   const keyFor = (skillId: string, exerciseId: string) => `${skillId}/${exerciseId}`;
 
@@ -39,11 +40,14 @@ export function createExerciseActions(treeId: string, onCompletion: () => void) 
           : { action, attemptId, eventId: crypto.randomUUID() };
       setStates(key, { busy: true, retry: command, message: undefined, error: undefined });
       try {
-        const response = await fetch(`/api/skill-trees/${treeId}/skills/${skillId}/exercises/${exerciseId}/${action}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ eventId: command.eventId, attemptId: command.attemptId }),
-        });
+        const response = await fetch(
+          universeUrl(`/api/skill-trees/${treeId}/skills/${skillId}/exercises/${exerciseId}/${action}`, universe),
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ eventId: command.eventId, attemptId: command.attemptId }),
+          },
+        );
         if (!response.ok) {
           const body = await response.json().catch(() => undefined);
           const message = typeof body?.error === "string" ? body.error : "Could not save this action. Try again.";

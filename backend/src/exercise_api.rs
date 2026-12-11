@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
 };
 use serde::Deserialize;
@@ -15,6 +15,7 @@ use crate::{
     load_tree,
     report::{Report, WithContext},
     skill_tree::is_slug,
+    universes::UniverseQuery,
 };
 
 #[derive(Deserialize)]
@@ -29,17 +30,19 @@ type ExercisePath = Path<(String, String, String)>;
 pub async fn start(
     State(state): State<Arc<AppState>>,
     Path(ids): ExercisePath,
+    Query(universe): Query<UniverseQuery>,
     Json(request): Json<ActionRequest>,
 ) -> Result<(StatusCode, Json<Event>), ApiError> {
-    record(state, ids, request, EventKind::ExerciseStarted).await
+    record(state, universe, ids, request, EventKind::ExerciseStarted).await
 }
 
 pub async fn complete(
     State(state): State<Arc<AppState>>,
     Path(ids): ExercisePath,
+    Query(universe): Query<UniverseQuery>,
     Json(request): Json<ActionRequest>,
 ) -> Result<(StatusCode, Json<Event>), ApiError> {
-    record(state, ids, request, EventKind::ExerciseCompleted).await
+    record(state, universe, ids, request, EventKind::ExerciseCompleted).await
 }
 
 fn write_error(report: Report) -> ApiError {
@@ -58,6 +61,7 @@ fn record_error(error: RecordError) -> ApiError {
 
 async fn record(
     state: Arc<AppState>,
+    universe: UniverseQuery,
     (tree_id, skill_id, exercise_id): (String, String, String),
     request: ActionRequest,
     kind: EventKind,
@@ -96,7 +100,8 @@ async fn record(
     };
 
     let (event, created) = tokio::task::spawn_blocking(move || {
-        let mut events = state
+        let store = state.universes.resolve(&universe)?;
+        let mut events = store
             .events
             .lock()
             .map_err(|_| write_error(Report::message("The event log lock was poisoned.")))?;

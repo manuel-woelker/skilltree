@@ -1,8 +1,8 @@
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, File, OpenOptions},
-    io::{BufRead, BufReader, Write},
-    os::unix::fs::OpenOptionsExt,
+    io::{self, BufRead, BufReader, Write},
+    os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::Path,
 };
 
@@ -80,6 +80,18 @@ impl EventLog {
         {
             fs::create_dir_all(parent)
                 .with_context(|| format!("create the event log directory {}", parent.display()))?;
+        }
+        match path.symlink_metadata() {
+            Ok(metadata) if !metadata.is_file() || metadata.nlink() != 1 => {
+                return Err(Report::message(
+                    "Expected a regular event file without additional hard links.",
+                ));
+            }
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                return Err(error)
+                    .with_context(|| format!("inspect the event log {}", path.display()));
+            }
+            _ => {}
         }
         let file = OpenOptions::new()
             .read(true)

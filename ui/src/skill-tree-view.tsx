@@ -1,7 +1,22 @@
 import { createMemo, createResource, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { createExerciseActions, ExerciseView } from "./exercise-view.tsx";
 import { fetchProgress } from "./skill-progress.ts";
-import type { Skill, SkillTree } from "./skill-tree.ts";
+import type { Exercise, Skill, SkillTree } from "./skill-tree.ts";
+
+interface ExerciseChoice {
+  skill: Skill;
+  exercise: Exercise;
+  ancestors: string[];
+}
+
+function* exerciseChoices(skills: Skill[], ancestors: string[] = []): Generator<ExerciseChoice> {
+  for (const skill of skills) {
+    for (const exercise of skill.exercises) {
+      yield { skill, exercise, ancestors };
+    }
+    yield* exerciseChoices(skill.children, [...ancestors, skill.id]);
+  }
+}
 
 function SkillBranches(props: {
   skills: Skill[];
@@ -61,6 +76,15 @@ export function SkillTreeView(props: {
   controls: () => JSX.Element;
 }) {
   const [selected, setSelected] = createSignal<Skill>();
+  const [highlighted, setHighlighted] = createSignal<Exercise>();
+  const allExercises = createMemo(() => [...exerciseChoices(props.tree.skills)]);
+  const selectedExercises = createMemo(() => {
+    const skill = selected();
+    return skill
+      ? allExercises().filter((choice) => choice.skill === skill || choice.ancestors.includes(skill.id))
+      : [];
+  });
+  const localExercises = createMemo(() => selectedExercises().filter((choice) => choice.skill === selected()));
   const [collapsed, setCollapsed] = createSignal(new Set<string>());
   const branchIds = createMemo(() => {
     const ids = new Set<string>();
@@ -82,9 +106,30 @@ export function SkillTreeView(props: {
   let detailsPane: HTMLElement | undefined;
 
   function selectSkill(skill: Skill) {
+    setHighlighted(undefined);
     if (selected() === skill) return;
     setSelected(skill);
     if (detailsPane) detailsPane.scrollTop = 0;
+  }
+
+  function pickExercise(choices: ExerciseChoice[]) {
+    const choice = choices[Math.floor(Math.random() * choices.length)];
+    if (!choice) return;
+    if (choice.ancestors.some((ancestor) => collapsed().has(ancestor))) {
+      setCollapsed(new Set([...collapsed()].filter((id) => !choice.ancestors.includes(id))));
+    }
+    selectSkill(choice.skill);
+    setHighlighted(choice.exercise);
+    window.requestAnimationFrame(() => {
+      if (!detailsPane?.isConnected || highlighted() !== choice.exercise) return;
+      const card = detailsPane.querySelector(".exercise-card-highlighted");
+      if (!card) return;
+      const pane = detailsPane.getBoundingClientRect();
+      const bounds = card.getBoundingClientRect();
+      if (bounds.top < pane.top || bounds.bottom > pane.bottom) {
+        detailsPane.scrollTop += bounds.top - pane.top;
+      }
+    });
   }
 
   const [progress, { refetch }] = createResource(() => fetchProgress(props.treeId, props.universe));
@@ -114,6 +159,14 @@ export function SkillTreeView(props: {
       </header>
       <nav class="tree-viewport" aria-label="Skill tree">
         <div class="tree-controls">
+          <button
+            class="tree-random"
+            type="button"
+            disabled={!allExercises().length}
+            onClick={() => pickExercise(allExercises())}
+          >
+            Random exercise
+          </button>
           <button type="button" disabled={!collapsed().size} onClick={() => setCollapsed(new Set())}>
             Expand all
           </button>
@@ -172,6 +225,22 @@ export function SkillTreeView(props: {
                 }}
               </Show>
               <h3>Exercises</h3>
+              <div class="exercise-picker">
+                <button
+                  type="button"
+                  disabled={!localExercises().length}
+                  onClick={() => pickExercise(localExercises())}
+                >
+                  Random in this skill
+                </button>
+                <button
+                  type="button"
+                  disabled={!selectedExercises().length}
+                  onClick={() => pickExercise(selectedExercises())}
+                >
+                  Random including subskills
+                </button>
+              </div>
               <Show when={skill().exercises.length} fallback={<p>This skill has no exercises yet.</p>}>
                 <ul class="exercise-list">
                   <For each={skill().exercises}>
@@ -182,6 +251,7 @@ export function SkillTreeView(props: {
                         actions={actions}
                         progress={byExercise().get(`${skill().id}/${exercise.id}`)}
                         now={now()}
+                        highlighted={highlighted() === exercise}
                       />
                     )}
                   </For>

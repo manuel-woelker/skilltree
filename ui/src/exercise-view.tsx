@@ -97,13 +97,18 @@ export function ExerciseView(props: {
   actions: ReturnType<typeof createExerciseActions>;
   progress: ExerciseProgress | undefined;
   now: number;
+  highlighted: boolean;
 }) {
   const state = () => props.actions.state(props.skillId, props.exercise.id);
   const record = (action: Action, attemptId?: string) =>
     props.actions.record(props.skillId, props.exercise.id, action, attemptId);
 
   return (
-    <li class="exercise-card">
+    <li
+      class="exercise-card"
+      classList={{ "exercise-card-highlighted": props.highlighted }}
+      aria-current={props.highlighted || undefined}
+    >
       <h4>{props.exercise.name}</h4>
       <Show when={props.progress}>
         {(progress) => (

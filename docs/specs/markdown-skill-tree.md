@@ -96,6 +96,11 @@ Place a vanishing point on the horizon, then draw the room edges toward it.
   description, and exercises at the top of the details pane. Selecting another
   skill preserves the tree's scroll position.
 - Selecting a skill with no exercises shows an empty state in the panel.
+- The tree toolbar can pick a random exercise from the entire tree. The
+  details pane can pick from the selected skill alone or include all its
+  descendants. A pick selects the owning skill, opens its ancestor branches,
+  and highlights and reveals the exercise card in the details pane. A scope
+  with no exercises disables its control.
 - Unknown or repeated hierarchy entries, duplicate skill IDs, and malformed
   indentation produce a diagnostic in place of the tree. Errors tied to a
   source line include the filename and line number.

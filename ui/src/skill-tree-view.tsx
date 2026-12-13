@@ -1,5 +1,4 @@
 import { createMemo, createResource, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
-import { createStore } from "solid-js/store";
 import { createExerciseActions, ExerciseView } from "./exercise-view.tsx";
 import { fetchProgress } from "./skill-progress.ts";
 import type { Skill, SkillTree } from "./skill-tree.ts";
@@ -62,7 +61,24 @@ export function SkillTreeView(props: {
   controls: () => JSX.Element;
 }) {
   const [selected, setSelected] = createSignal<Skill>();
-  const [collapsed, setCollapsed] = createStore<Record<string, boolean>>({});
+  const [collapsed, setCollapsed] = createSignal(new Set<string>());
+  const branchIds = createMemo(() => {
+    const ids = new Set<string>();
+    const pending = [...props.tree.skills];
+    for (let skill = pending.pop(); skill; skill = pending.pop()) {
+      if (skill.children.length) {
+        ids.add(skill.id);
+        pending.push(...skill.children);
+      }
+    }
+    return ids;
+  });
+
+  function toggleBranch(id: string) {
+    const next = new Set(collapsed());
+    if (!next.delete(id)) next.add(id);
+    setCollapsed(next);
+  }
   let detailsPane: HTMLElement | undefined;
 
   function selectSkill(skill: Skill) {
@@ -97,13 +113,25 @@ export function SkillTreeView(props: {
         {props.controls()}
       </header>
       <nav class="tree-viewport" aria-label="Skill tree">
+        <div class="tree-controls">
+          <button type="button" disabled={!collapsed().size} onClick={() => setCollapsed(new Set())}>
+            Expand all
+          </button>
+          <button
+            type="button"
+            disabled={collapsed().size === branchIds().size}
+            onClick={() => setCollapsed(branchIds())}
+          >
+            Collapse all
+          </button>
+        </div>
         <SkillBranches
           skills={props.tree.skills}
           selected={selected()}
           onSelect={selectSkill}
           levelFor={(id) => bySkill().get(id)?.level}
-          isExpanded={(id) => collapsed[id] !== true}
-          onToggle={(id) => setCollapsed(id, collapsed[id] !== true)}
+          isExpanded={(id) => !collapsed().has(id)}
+          onToggle={toggleBranch}
         />
       </nav>
       <aside ref={detailsPane} class="details-pane" id="skill-details" aria-label="Skill details" aria-live="polite">

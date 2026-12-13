@@ -87,9 +87,10 @@ Place a vanishing point on the horizon, then draw the room edges toward it.
   The details pane shows the tree description before selection.
 - Each skill appears as a directory-style row with its name and a circular
   level indicator. Child rows are indented. All branches start expanded.
-  Expand all and Collapse all apply to every branch and preserve the selected skill.
-  The disclosure button expands or collapses
-  children independently of selecting the skill. Nesting in the overview
+  Expand all and Collapse all stay at the top of the tree pane while it
+  scrolls. They apply to every branch and preserve the selected skill.
+  The disclosure button expands or collapses children independently of
+  selecting the skill. Nesting in the overview
   determines parent links. Omitted skills appear at the top level.
 - Clicking a skill or activating it with the keyboard shows its name,
   description, and exercises at the top of the details pane. Selecting another
